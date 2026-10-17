@@ -36,6 +36,7 @@ class MetricResult:
     value: float | None = None
     detail: str = ""
     violations: list[Violation] = field(default_factory=list)
+    covers: tuple[str, ...] = ()  # schema columns this metric protects (drives coverage score)
 
     @property
     def healthy_ratio(self) -> float:
@@ -45,7 +46,7 @@ class MetricResult:
         return {
             "metric_id": self.metric_id, "family": self.family, "column": self.column,
             "total": self.total, "failures": self.failures, "healthy": self.healthy,
-            "value": self.value, "detail": self.detail,
+            "value": self.value, "detail": self.detail, "covers": list(self.covers),
         }
 
 

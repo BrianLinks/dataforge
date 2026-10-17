@@ -45,5 +45,5 @@ class RuleCheck:
                 metric_id(self.dataset, "custom", name), "custom", name, total, bad,
                 rate <= self.max_failure_rate, rate,
                 f"{bad}/{total} failed, {self.skipped[name]} skipped (null); rule: {rule.source}",
-                self.samples[name]))
+                self.samples[name], covers=tuple(sorted(rule.fields))))
         return out
