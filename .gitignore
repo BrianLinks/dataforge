@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.dataforge/
+out/
