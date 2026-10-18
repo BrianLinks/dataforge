@@ -16,6 +16,7 @@ from dataforge.fsutil import atomic_write_text
 from dataforge.gen import GenSpec, write_project
 from dataforge.issues import assign, comment, list_issues, resolve
 from dataforge.pipeline import dry_run, load_pipeline, run_pipeline
+from dataforge.profile import infer_schema, profile_source
 from dataforge.report import render_dashboard
 from dataforge.schema import Schema, diff_schemas
 from dataforge.store import Store
@@ -138,6 +139,38 @@ def cmd_transform(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_profile(args: argparse.Namespace) -> int:
+    prof = profile_source(args.input, args.format, args.delimiter, args.sample)
+    if args.json:
+        print(json.dumps(prof.to_dict(), indent=2, sort_keys=True))
+        return 0
+    print(f"{prof.rows} rows, {prof.quarantined} quarantined, {len(prof.columns)} columns")
+    print(f"{'column':<20}{'type':<10}{'nulls':>8}{'distinct':>10}  summary")
+    for c in prof.columns:
+        if c.mean is not None:
+            summary = f"min={c.minimum:g} max={c.maximum:g} mean={c.mean:.4g} sd={c.stdev:.4g}"
+        else:
+            top = ", ".join(f"{v}({n})" for v, n in c.top_values[:3])
+            summary = f"len {c.min_length}-{c.max_length}; top: {top}"
+        capped = "+" if c.distinct_capped else ""
+        print(f"{c.name:<20}{c.inferred_type:<10}{c.null_rate:>8.1%}{c.distinct:>9}{capped:<1} {summary}")
+    return 0
+
+
+def cmd_infer_schema(args: argparse.Namespace) -> int:
+    prof = profile_source(args.input, args.format, args.delimiter, args.sample)
+    schema, renamed = infer_schema(prof, args.name, bounds=args.bounds, min_share=1.0 if args.strict_types else 0.97)
+    text = schema.to_json() + "\n"
+    if args.out:
+        atomic_write_text(args.out, text)
+        print(f"wrote {args.out} ({len(schema.fields)} fields)")
+    else:
+        print(text, end="")
+    for new, old in renamed.items():
+        print(f"note: column {old!r} was renamed to {new!r}; map it before running checks", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dataforge", description="Local-first data quality platform.")
     p.add_argument("--version", action="version", version=f"dataforge {__version__}")
@@ -180,6 +213,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("old")
     s.add_argument("new")
     s.set_defaults(func=cmd_diff_schema)
+
+    for name, fn, help_ in (("profile", cmd_profile, "profile every column of a dataset"),
+                            ("infer-schema", cmd_infer_schema, "draft a schema from a dataset")):
+        s = sub.add_parser(name, help=help_)
+        s.add_argument("input")
+        s.add_argument("--format", choices=["csv", "json", "jsonl"])
+        s.add_argument("--delimiter")
+        s.add_argument("--sample", type=int, help="only read the first N rows")
+        if name == "profile":
+            s.add_argument("--json", action="store_true")
+        else:
+            s.add_argument("--name", default="dataset")
+            s.add_argument("--out")
+            s.add_argument("--strict-types", action="store_true",
+                           help="widen a column's type on any stray value (default tolerates up to 3%%)")
+            s.add_argument("--bounds", action="store_true", help="also record observed min/max/max_length")
+        s.set_defaults(func=fn)
 
     s = sub.add_parser("transform", help="apply a transformation pipeline")
     s.add_argument("--input", required=True)

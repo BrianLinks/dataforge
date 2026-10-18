@@ -154,3 +154,24 @@ class InferTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ToleranceTests(unittest.TestCase):
+    def test_dominant_type(self):
+        from dataforge.profile import dominant_type
+        votes = {"integer": 97, "float": 2, "string": 1}
+        self.assertEqual(dominant_type(votes, 0.97), "float")
+        self.assertEqual(dominant_type(votes, 1.0), "string")
+        self.assertEqual(dominant_type({"integer": 90, "string": 10}, 0.97), "string")
+        self.assertEqual(dominant_type({"date": 50, "datetime": 50}, 0.97), "datetime")
+        self.assertEqual(dominant_type({}, 0.97), "string")
+
+    def test_inference_tolerates_strays_and_strict_mode_does_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "d.csv"
+            p.write_text("id,v\n" + "\n".join(f"{i},{i * 2}" for i in range(200)) + "\n201,oops\n")
+            prof = profile_source(str(p))
+            loose, _ = infer_schema(prof, "d")
+            strict, _ = infer_schema(prof, "d", min_share=1.0)
+            self.assertEqual(loose.field("v").type, "integer")
+            self.assertEqual(strict.field("v").type, "string")

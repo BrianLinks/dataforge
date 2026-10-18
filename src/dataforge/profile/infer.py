@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from dataforge.profile.stats import ColumnProfile, DatasetProfile
+from dataforge.profile.stats import ColumnProfile, DatasetProfile, dominant_type
 from dataforge.schema import Schema
 
 MIN_ROWS_FOR_UNIQUE = 20
@@ -23,7 +23,8 @@ def safe_name(name: str, taken: set[str]) -> str:
     return candidate
 
 
-def infer_schema(profile: DatasetProfile, name: str, bounds: bool = False) -> tuple[Schema, dict[str, str]]:
+def infer_schema(profile: DatasetProfile, name: str, bounds: bool = False,
+                 min_share: float = 0.97) -> tuple[Schema, dict[str, str]]:
     """Return the schema plus a ``{schema_field: source_column}`` map for renamed columns."""
     fields: list[dict[str, Any]] = []
     renamed: dict[str, str] = {}
@@ -33,27 +34,28 @@ def infer_schema(profile: DatasetProfile, name: str, bounds: bool = False) -> tu
         taken.add(fname)
         if fname != col.name:
             renamed[fname] = col.name
-        fields.append(_infer_field(fname, col, bounds, profile.rows))
+        fields.append(_infer_field(fname, col, bounds, min_share))
     return Schema.from_dict({"name": safe_name(name, set()), "version": 1, "fields": fields}), renamed
 
 
-def _infer_field(fname: str, col: ColumnProfile, bounds: bool, rows: int) -> dict[str, Any]:
-    spec: dict[str, Any] = {"name": fname, "type": col.inferred_type}
+def _infer_field(fname: str, col: ColumnProfile, bounds: bool, min_share: float) -> dict[str, Any]:
+    ftype = dominant_type(col.type_votes, min_share)
+    spec: dict[str, Any] = {"name": fname, "type": ftype}
     if col.nulls == 0 and col.count > 0:
         spec["nullable"] = False
     non_null = col.non_null
     if (non_null >= MIN_ROWS_FOR_UNIQUE and not col.distinct_capped and col.distinct == non_null
-            and col.inferred_type in ("integer", "string")):
+            and ftype in ("integer", "string")):
         spec["unique"] = True
-    if col.inferred_type == "string":
+    if ftype == "string":
         if (MIN_ROWS_FOR_ENUM <= non_null and 0 < col.distinct <= MAX_ENUM_VALUES
                 and not col.distinct_capped and col.distinct / non_null <= 0.05):
             spec["enum"] = sorted(v for v, _ in _all_values(col))
         if col.max_length is not None and bounds:
             spec["max_length"] = col.max_length
-    if bounds and col.inferred_type in ("integer", "float") and col.minimum is not None:
+    if bounds and ftype in ("integer", "float") and col.minimum is not None:
         spec["min"], spec["max"] = col.minimum, col.maximum
-        if col.inferred_type == "integer":
+        if ftype == "integer":
             spec["min"], spec["max"] = int(col.minimum), int(col.maximum)
     return spec
 

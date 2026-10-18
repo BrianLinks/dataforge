@@ -110,3 +110,36 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProfileCliTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        from dataforge.gen import GenSpec, write_csv_file
+        self.src = write_csv_file(self.dir / "o.csv", GenSpec(rows=200, null_rate=0, invalid_rate=0, duplicate_rate=0))
+
+    def test_profile_table_and_json(self):
+        code, out, _ = cli("profile", str(self.src))
+        self.assertEqual(code, 0)
+        self.assertIn("200 rows", out)
+        self.assertIn("order_id", out)
+        self.assertIn("integer", out)
+        code, out, _ = cli("profile", str(self.src), "--json", "--sample", "50")
+        data = json.loads(out)
+        self.assertEqual(data["rows"], 50)
+        self.assertEqual(len(data["columns"]), 6)
+
+    def test_infer_schema_to_file_then_validate_flow(self):
+        dest = self.dir / "s.json"
+        code, out, _ = cli("infer-schema", str(self.src), "--name", "orders", "--out", str(dest), "--bounds")
+        self.assertEqual(code, 0)
+        schema = json.loads(dest.read_text())
+        self.assertEqual(schema["name"], "orders")
+        self.assertTrue(any(f.get("unique") for f in schema["fields"]))
+        code, out, _ = cli("infer-schema", str(self.src))
+        self.assertEqual(json.loads(out)["name"], "dataset")
+
+    def test_errors(self):
+        self.assertEqual(cli("profile", str(self.dir / "none.csv"))[0], 2)

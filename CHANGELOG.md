@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- `profile` and `infer-schema` commands backed by a streaming column profiler.
+- Categorical drift (PSI) for enum string columns, persisted alongside numeric baselines.
+- Type-inference tolerance for columns with a small share of stray values.
+
 ## [0.1.0] - 2026-10-18
 ### Added
 - Versioned schema model, type coercion, constraints and evolution diffs.

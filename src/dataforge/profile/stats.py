@@ -53,6 +53,22 @@ def merge_types(votes: Counter[str]) -> str:
     return "string"
 
 
+def dominant_type(votes: Counter[str] | dict[str, int], min_share: float = 1.0) -> str:
+    """Like ``merge_types`` but tolerates a minority of stray values.
+
+    With ``min_share=0.97`` a column that is 98% numeric is reported as numeric; the stray
+    values then surface as validity violations instead of silently widening the type.
+    """
+    total = sum(votes.values())
+    if total == 0:
+        return "string"
+    for group in ({"integer", "float"}, {"date", "datetime"}, {"boolean"}):
+        hit = {k: v for k, v in votes.items() if k in group}
+        if hit and sum(hit.values()) / total >= min_share:
+            return merge_types(Counter(hit))
+    return merge_types(Counter(votes))
+
+
 @dataclass
 class ColumnProfile:
     name: str

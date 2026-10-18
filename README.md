@@ -31,12 +31,25 @@ and configuration); add `--force` to record another run.
 | Completeness | null rate per column; required columns tolerate none |
 | Uniqueness | duplicate values in `unique` fields and primary keys |
 | Validity | type coercion, ranges, lengths, regex, enums, plus source-vs-schema column agreement |
-| Distributions | PSI and KS drift against a baseline stored from the first run |
+| Distributions | PSI and KS drift for numeric columns, PSI for categorical (enum) columns, against a baseline stored from the first run |
 | Pipeline reliability | freshness of a timestamp column against a maximum age, plus run success |
 | Custom | cross-field rules written in a small safe expression language |
 
 Rule example: `shipped_at >= created_at and amount > 0`. Rules touching a null value are
 skipped rather than failed. See `docs/ARCHITECTURE.md` for the language.
+
+## Profiling and schema inference
+
+```bash
+python -m dataforge profile data.csv                 # types, nulls, cardinality, stats per column
+python -m dataforge infer-schema data.csv --name orders --out schemas/orders.json
+```
+
+Inference is deliberately conservative: it records types, required columns, unique keys and
+small enums, and only adds numeric bounds with `--bounds`. A column that is at least 97%
+numeric infers as numeric so a few dirty values show up as violations rather than silently
+turning the column into text (`--strict-types` disables this tolerance). Review the draft
+before using it.
 
 ## Transformations
 
@@ -74,6 +87,7 @@ use a small seeded helper (`tests/props.py`) so the suite is runnable offline.
 
 ```
 src/dataforge/
+  profile/   column profiling and schema inference
   schema/    versioned schema model, coercion, constraints, evolution diffs
   ingest/    streaming CSV/JSON/JSONL readers, quarantine, path hardening
   checks/    check families and the rule DSL
@@ -92,6 +106,6 @@ src/dataforge/
   a warehouse engine.
 - Uniqueness keeps seen keys in memory, so very high-cardinality unique columns on very large
   files need memory proportional to the number of distinct keys.
-- The drift check applies to numeric columns.
+- Drift checks cover numeric columns and string columns with an enum or an explicit entry in `distribution.columns`; free-text columns are not drift-checked by default.
 
 MIT licensed.
