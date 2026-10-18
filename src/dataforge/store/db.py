@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.checks.base import MetricResult
-from dataforge.checks.distribution import Profile
+from dataforge.checks.distribution import AnyProfile, CategoryProfile, Profile
 
 MIGRATIONS: list[tuple[int, str]] = [
     (1, """
@@ -113,7 +113,7 @@ class Store:
         return self.conn.execute("SELECT 1 FROM runs WHERE run_id = ?", (run_id,)).fetchone() is not None
 
     def record_run(self, run: RunRecord, metrics: Iterable[MetricResult] = (),
-                   new_profiles: dict[str, Profile] | None = None) -> bool:
+                   new_profiles: dict[str, AnyProfile] | None = None) -> bool:
         """Persist a run atomically. Returns False (and writes nothing) if it already exists."""
         if self.run_exists(run.run_id):
             return False
@@ -174,7 +174,12 @@ class Store:
         return out
 
     # -- baselines -----------------------------------------------------------------------
-    def get_baselines(self, dataset: str) -> dict[str, Profile]:
+    def get_baselines(self, dataset: str) -> dict[str, AnyProfile]:
         rows = self.conn.execute(
             "SELECT column_name, profile_json FROM baselines WHERE dataset = ?", (dataset,))
-        return {r["column_name"]: Profile.from_dict(json.loads(r["profile_json"])) for r in rows}
+        out: dict[str, AnyProfile] = {}
+        for r in rows:
+            raw = json.loads(r["profile_json"])
+            out[r["column_name"]] = (CategoryProfile.from_dict(raw) if raw.get("kind") == "categorical"
+                                     else Profile.from_dict(raw))
+        return out

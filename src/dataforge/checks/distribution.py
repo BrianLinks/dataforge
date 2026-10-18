@@ -100,18 +100,79 @@ def ks_statistic(profile: Profile, values: list[float]) -> float:
     return worst
 
 
+OTHER = "__other__"
+MAX_CATEGORIES = 50
+TRACK_CAP = 500
+
+
+@dataclass(frozen=True)
+class CategoryProfile:
+    """Baseline for a categorical column: category -> share of non-null values."""
+
+    n: int
+    categories: tuple[tuple[str, float], ...]  # sorted by name for stable serialisation
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"kind": "categorical", "n": self.n, "categories": dict(self.categories)}
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> CategoryProfile:
+        return cls(int(raw["n"]), tuple(sorted((str(k), float(v)) for k, v in raw["categories"].items())))
+
+
+def build_category_profile(counts: dict[str, int]) -> CategoryProfile:
+    total = sum(counts.values())
+    if total == 0:
+        raise ValueError("cannot profile an empty column")
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    kept = dict(ranked[:MAX_CATEGORIES])
+    rest = sum(c for _, c in ranked[MAX_CATEGORIES:])
+    if rest:
+        kept[OTHER] = kept.get(OTHER, 0) + rest
+    return CategoryProfile(total, tuple(sorted((k, v / total) for k, v in kept.items())))
+
+
+def category_psi(profile: CategoryProfile, counts: dict[str, int]) -> float:
+    total = sum(counts.values())
+    if total == 0:
+        return 0.0
+    base = dict(profile.categories)
+    folded: dict[str, int] = {}
+    for k, c in counts.items():
+        key = k if k in base else OTHER  # unseen categories are pooled as "other"
+        folded[key] = folded.get(key, 0) + c
+    score = 0.0
+    for key in set(base) | set(folded):
+        e = max(base.get(key, 0.0), EPS)
+        a = max(folded.get(key, 0) / total, EPS)
+        score += (a - e) * math.log(a / e)
+    return score
+
+
+AnyProfile = Profile | CategoryProfile
+
+
 class DistributionCheck:
-    def __init__(self, dataset: str, schema: Schema, baselines: dict[str, Profile],
+    """Drift for numeric columns (PSI + KS) and categorical string columns (PSI)."""
+
+    def __init__(self, dataset: str, schema: Schema, baselines: dict[str, AnyProfile],
                  columns: list[str] | None = None, seed: int = 7, psi_alert: float = PSI_ALERT) -> None:
-        numeric = [f.name for f in schema.fields if f.type in ("integer", "float")]
-        self.columns = [c for c in (columns if columns is not None else numeric) if c in numeric]
+        self.kinds: dict[str, str] = {}
+        for f in schema.fields:
+            if f.type in ("integer", "float"):
+                self.kinds[f.name] = "numeric"
+            elif f.type == "string" and (f.enum is not None or (columns is not None and f.name in columns)):
+                self.kinds[f.name] = "categorical"
+        wanted = columns if columns is not None else list(self.kinds)
+        self.columns = [c for c in wanted if c in self.kinds]
         self.dataset = dataset
         self.baselines = baselines
         self.psi_alert = psi_alert
         self.rng = random.Random(seed)
-        self.reservoirs: dict[str, list[float]] = {c: [] for c in self.columns}
+        self.reservoirs: dict[str, list[float]] = {c: [] for c in self.columns if self.kinds[c] == "numeric"}
+        self.counts: dict[str, dict[str, int]] = {c: {} for c in self.columns if self.kinds[c] == "categorical"}
         self.seen = {c: 0 for c in self.columns}
-        self.new_profiles: dict[str, Profile] = {}
+        self.new_profiles: dict[str, AnyProfile] = {}
 
     def observe(self, ctx: RowContext) -> None:
         for col in self.columns:
@@ -119,6 +180,11 @@ class DistributionCheck:
             if value is None:
                 continue
             self.seen[col] += 1
+            if self.kinds[col] == "categorical":
+                bucket = self.counts[col]
+                key = str(value) if str(value) in bucket or len(bucket) < TRACK_CAP else OTHER
+                bucket[key] = bucket.get(key, 0) + 1
+                continue
             pool = self.reservoirs[col]
             if len(pool) < SAMPLE_CAP:
                 pool.append(float(value))
@@ -130,20 +196,26 @@ class DistributionCheck:
     def results(self) -> list[MetricResult]:
         out = []
         for col in self.columns:
-            sample = self.reservoirs[col]
             mid = metric_id(self.dataset, "distribution", col)
-            if not sample:
-                out.append(MetricResult(mid, "distribution", col, 0, 0, True, None, "no numeric values"))
+            if self.seen[col] == 0:
+                out.append(MetricResult(mid, "distribution", col, 0, 0, True, None, "no values"))
                 continue
             baseline = self.baselines.get(col)
-            if baseline is None:
-                self.new_profiles[col] = build_profile(sample)
-                out.append(MetricResult(mid, "distribution", col, len(sample), 0, True, 0.0,
+            categorical = self.kinds[col] == "categorical"
+            if baseline is None or isinstance(baseline, CategoryProfile) != categorical:
+                # No baseline yet, or the column changed kind: start a fresh one.
+                self.new_profiles[col] = (build_category_profile(self.counts[col]) if categorical
+                                          else build_profile(self.reservoirs[col]))
+                out.append(MetricResult(mid, "distribution", col, self.seen[col], 0, True, 0.0,
                                         "baseline established from this run"))
                 continue
-            score, ks = psi(baseline, sample), ks_statistic(baseline, sample)
+            if isinstance(baseline, CategoryProfile):
+                score = category_psi(baseline, self.counts[col])
+                detail = f"PSI={score:.3f} over {len(baseline.categories)} categories (alert > {self.psi_alert})"
+            else:
+                sample = self.reservoirs[col]
+                score = psi(baseline, sample)
+                detail = f"PSI={score:.3f} KS={ks_statistic(baseline, sample):.3f} (alert > {self.psi_alert})"
             drifted = score > self.psi_alert
-            out.append(MetricResult(
-                mid, "distribution", col, 1, 1 if drifted else 0, not drifted, score,
-                f"PSI={score:.3f} KS={ks:.3f} (alert > {self.psi_alert})"))
+            out.append(MetricResult(mid, "distribution", col, 1, 1 if drifted else 0, not drifted, score, detail))
         return out
