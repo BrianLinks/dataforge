@@ -1,0 +1,14 @@
+{
+  "name": "orders",
+  "version": 1,
+  "primary_key": ["order_id"],
+  "fields": [
+    {"name": "order_id", "type": "integer", "nullable": false, "unique": true, "min": 1},
+    {"name": "email", "type": "string", "pattern": "[^@\\s]+@[^@\\s]+\\.\\w+"},
+    {"name": "amount", "type": "float", "min": 0, "max": 10000},
+    {"name": "status", "type": "string", "enum": ["new", "paid", "shipped", "void"]},
+    {"name": "created_at", "type": "datetime", "nullable": false},
+    {"name": "shipped_at", "type": "datetime"}
+  ],
+  "rules": ["shipped_at >= created_at"]
+}

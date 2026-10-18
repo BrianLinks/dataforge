@@ -244,7 +244,7 @@ def _days_between(a: Any, b: Any) -> float:
 
 
 def _round(x: Any, n: Any = 0) -> Any:
-    return round(_need(x), int(n))
+    return round(_need(x)) if int(n) == 0 else round(_need(x), int(n))
 
 
 FUNCTIONS: dict[str, tuple[int, int, Callable[..., Any]]] = {

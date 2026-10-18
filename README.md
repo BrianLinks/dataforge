@@ -1,0 +1,97 @@
+# DataForge
+
+A local-first data quality and observability platform for CSV, JSON and JSONL datasets.
+It validates data against versioned schemas, runs six families of checks, records every run
+in SQLite, opens and tracks issues, transforms data with declarative pipelines, and renders a
+self-contained HTML dashboard. Standard library only: no network, no paid API, no runtime
+dependencies.
+
+## Quick start
+
+Requires Python 3.10+.
+
+```bash
+git clone <this repo> && cd dataforge
+export PYTHONPATH=src                       # or: pip install -e .
+
+python -m dataforge init demo --rows 1000    # demo project with seeded, deliberately messy data
+python -m dataforge validate demo/dataforge.json
+python -m dataforge run demo/dataforge.json  # prints explainable findings, opens issues
+python -m dataforge report demo/dataforge.json   # writes demo/out/dashboard.html
+python -m dataforge issues demo/dataforge.json list
+```
+
+Running `run` again on unchanged input is a no-op (the run id is derived from the input hash
+and configuration); add `--force` to record another run.
+
+## What it checks
+
+| Family | What is measured |
+|---|---|
+| Completeness | null rate per column; required columns tolerate none |
+| Uniqueness | duplicate values in `unique` fields and primary keys |
+| Validity | type coercion, ranges, lengths, regex, enums, plus source-vs-schema column agreement |
+| Distributions | PSI and KS drift against a baseline stored from the first run |
+| Pipeline reliability | freshness of a timestamp column against a maximum age, plus run success |
+| Custom | cross-field rules written in a small safe expression language |
+
+Rule example: `shipped_at >= created_at and amount > 0`. Rules touching a null value are
+skipped rather than failed. See `docs/ARCHITECTURE.md` for the language.
+
+## Transformations
+
+```bash
+python -m dataforge transform --input data.csv --pipeline examples/pipelines/clean_orders.json --dry-run
+python -m dataforge transform --input data.csv --pipeline examples/pipelines/clean_orders.json --output clean.csv
+```
+
+Steps: `trim lower upper rename select cast fill_null drop_null dedupe filter derive`. Output
+is written atomically; an interrupted run resumes from its last checkpoint and produces
+byte-identical output to an uninterrupted run (covered by tests).
+
+## Schema evolution
+
+```bash
+python -m dataforge diff-schema examples/schemas/orders.json examples/schemas/orders_v2.json
+```
+
+Exits 1 when a change is breaking (removed field, narrowed type, tightened constraint, new
+required field).
+
+## Development
+
+```bash
+make test              # stdlib unittest, no installs needed
+pip install -e ".[dev]"  # adds pytest, hypothesis, ruff, mypy, coverage
+ruff check src tests && mypy src
+coverage run -m pytest && coverage report
+```
+
+`tests/test_hypothesis.py` runs only when `hypothesis` is installed; the other property tests
+use a small seeded helper (`tests/props.py`) so the suite is runnable offline.
+
+## Layout
+
+```
+src/dataforge/
+  schema/    versioned schema model, coercion, constraints, evolution diffs
+  ingest/    streaming CSV/JSON/JSONL readers, quarantine, path hardening
+  checks/    check families and the rule DSL
+  pipeline/  transformation steps and the resumable runner
+  store/     SQLite run store with migrations
+  scoring/   coverage, reliability and health scores
+  issues/    issue lifecycle and response statistics
+  report/    inline-SVG dashboard
+  engine.py  run orchestration      cli.py  command line      gen.py  synthetic data
+```
+
+## Limits
+
+- Throughput is roughly 8k rows/s for the three core checks on a laptop-class CPU (measured,
+  see `docs/BENCHMARKS.md`); this is a quality tool for datasets in the millions of rows, not
+  a warehouse engine.
+- Uniqueness keeps seen keys in memory, so very high-cardinality unique columns on very large
+  files need memory proportional to the number of distinct keys.
+- The drift check applies to numeric columns.
+
+MIT licensed.

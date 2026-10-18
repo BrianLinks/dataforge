@@ -1,0 +1,11 @@
+{
+  "name": "clean_orders",
+  "steps": [
+    {"op": "trim"},
+    {"op": "lower", "columns": ["email", "status"]},
+    {"op": "cast", "column": "amount", "type": "float", "on_error": "drop"},
+    {"op": "filter", "expr": "amount >= 0"},
+    {"op": "dedupe", "keys": ["order_id"]},
+    {"op": "derive", "column": "amount_cents", "expr": "round(amount * 100)"}
+  ]
+}
