@@ -1,0 +1,112 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from dataforge.cli import main
+
+NOW = "2026-10-17T09:00:00"
+
+
+def cli(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = main(list(args))
+        except SystemExit as exc:  # argparse errors
+            code = int(exc.code)
+    return code, out.getvalue(), err.getvalue()
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.cfg = str(self.dir / "p" / "dataforge.json")
+
+    def init(self, rows=300):
+        code, out, _ = cli("init", str(self.dir / "p"), "--rows", str(rows))
+        self.assertEqual(code, 0)
+        self.assertIn("created demo project", out)
+
+    def test_end_to_end_flow(self):
+        self.init()
+        code, out, _ = cli("validate", self.cfg)
+        self.assertEqual((code, "ok  orders" in out), (0, True))
+        code, out, _ = cli("run", self.cfg, "--now", NOW)
+        self.assertEqual(code, 0)
+        self.assertIn("orders: 300 rows", out)
+        code, out, _ = cli("run", self.cfg, "--now", NOW)
+        self.assertIn("unchanged input", out)
+        code, out, _ = cli("run", self.cfg, "--now", NOW, "--force", "--fail-on-issues")
+        self.assertEqual(code, 1)  # the demo data is intentionally dirty
+        code, out, _ = cli("issues", self.cfg, "list", "--status", "open")
+        self.assertEqual(code, 0)
+        self.assertIn("open", out)
+        self.assertEqual(cli("issues", self.cfg, "assign", "1", "ella")[0], 0)
+        self.assertEqual(cli("issues", self.cfg, "comment", "1")[0], 0)
+        self.assertEqual(cli("issues", self.cfg, "resolve", "1", "ella", "--now", NOW)[0], 0)
+        code, _, err = cli("issues", self.cfg, "resolve", "1", "ella")
+        self.assertEqual((code, "already resolved" in err), (2, True))
+        dash = self.dir / "dash.html"
+        code, out, _ = cli("report", self.cfg, "--out", str(dash), "--now", NOW)
+        self.assertEqual(code, 0)
+        self.assertIn("ella", dash.read_text())
+
+    def test_run_single_dataset_and_unknown(self):
+        self.init()
+        self.assertEqual(cli("run", self.cfg, "--dataset", "orders", "--now", NOW)[0], 0)
+        code, _, err = cli("run", self.cfg, "--dataset", "nope")
+        self.assertEqual((code, "no dataset named" in err), (2, True))
+
+    def test_failed_run_exit_code(self):
+        self.init()
+        (self.dir / "p" / "data" / "orders.csv").unlink()
+        code, out, _ = cli("run", self.cfg, "--now", NOW)
+        self.assertEqual(code, 2)
+        self.assertIn("FAILED", out)
+
+    def test_errors_are_clean(self):
+        code, _, err = cli("validate", str(self.dir / "missing.json"))
+        self.assertEqual((code, err.startswith("error:")), (2, True))
+        self.init()
+        self.assertEqual(cli("run", self.cfg, "--now", "garbage")[0], 2)
+        self.assertEqual(cli("issues", self.cfg, "assign")[0], 2)
+        self.assertEqual(cli("issues", self.cfg, "assign", "1")[0], 2)
+
+    def test_diff_schema_exit_codes(self):
+        a, b = self.dir / "a.json", self.dir / "b.json"
+        base = {"name": "t", "fields": [{"name": "x", "type": "integer"}]}
+        a.write_text(json.dumps(base))
+        b.write_text(json.dumps(base))
+        code, out, _ = cli("diff-schema", str(a), str(b))
+        self.assertEqual((code, "identical" in out), (0, True))
+        b.write_text(json.dumps({"name": "t", "fields": [{"name": "x", "type": "string"}]}))
+        code, out, _ = cli("diff-schema", str(a), str(b))
+        self.assertEqual((code, "BREAKING" in out), (1, True))
+
+    def test_transform(self):
+        src = self.dir / "in.csv"
+        src.write_text("id,name\n1, A \n2,B\n")
+        pipe = self.dir / "p.json"
+        pipe.write_text(json.dumps({"steps": [{"op": "trim"}, {"op": "lower", "columns": ["name"]}]}))
+        code, out, _ = cli("transform", "--input", str(src), "--pipeline", str(pipe), "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("would be written", out)
+        self.assertEqual(cli("transform", "--input", str(src), "--pipeline", str(pipe))[0], 2)
+        dst = self.dir / "out.csv"
+        code, out, _ = cli("transform", "--input", str(src), "--pipeline", str(pipe), "--output", str(dst))
+        self.assertEqual(code, 0)
+        self.assertEqual(dst.read_text().splitlines(), ["id,name", "1,a", "2,b"])
+
+    def test_version(self):
+        code, out, _ = cli("--version")
+        self.assertEqual(code, 0)
+        self.assertIn("dataforge 0.1.0", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
