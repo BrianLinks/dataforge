@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-10-19
 ### Added
 - `profile` and `infer-schema` commands backed by a streaming column profiler.
 - Categorical drift (PSI) for enum string columns, persisted alongside numeric baselines.
