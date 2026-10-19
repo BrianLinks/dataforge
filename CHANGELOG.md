@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- `watch` and `export` commands.
+- Pipeline benchmark; expression steps now type only referenced fields (~2.8x faster).
+
 ## [0.2.0] - 2026-10-19
 ### Added
 - `profile` and `infer-schema` commands backed by a streaming column profiler.

@@ -24,3 +24,25 @@ lookup table, precompiled each field's constraints (regex, enum set, bounds) int
 closure, built the per-schema coercion plan once, and short-circuited null detection for
 string cells, which raised throughput to ~70k rows/s on the same data (100k-row profile run:
 40,139 → 71,040 rows/s). The test suite is unchanged by the refactor and still passes.
+
+## Pipeline runner
+
+Command: `PYTHONPATH=src python benchmarks/bench_pipeline.py 100000`
+
+Workload: 100,000 seeded rows through six steps (`trim`, `lower`, `cast`, `filter`, `dedupe`,
+`derive`), chunk size 5,000, development sandbox, 2026-10-19.
+
+| Run | Time | Throughput |
+|---|---|---|
+| Before optimisation | 6.78 s | ~14,700 rows/s |
+| After restricting expression typing to referenced fields | 2.41 s | ~41,600 rows/s |
+
+The profile showed `filter`/`derive` converting every column of every row to a number; they now
+convert only the fields their expression references. Output is byte-identical and the test
+suite is unchanged.
+
+Crash at 50% then resume: the interrupted run took 1.10 s and the resume 2.44 s (3.53 s total
+versus 2.41 s uninterrupted), and the final file is byte-identical to the uninterrupted one.
+Resume is **not free**: it replays the already-processed prefix through the steps to rebuild
+stateful steps such as `dedupe`, then truncates the partial file to the checkpoint. What it saves
+is output I/O and the risk of a half-written result, not the CPU time of the replayed prefix.

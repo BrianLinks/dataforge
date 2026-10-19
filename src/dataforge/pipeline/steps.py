@@ -1,12 +1,14 @@
 """Declarative transformation steps. Each step maps a row (dict) to a row, or ``None`` to drop it."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
 from dataforge.checks.dsl import NullOperand, Rule, RuleEvalError, compile_rule
 from dataforge.errors import PipelineError, RuleSyntaxError
 from dataforge.schema import FIELD_TYPES, CoerceError, coerce, is_null
+from dataforge.schema.coerce import NULL_TOKENS
 
 ON_ERROR = ("null", "drop", "fail")
 
@@ -174,22 +176,33 @@ class _Expr(Step):
             raise PipelineError(f"step {self.kind!r}: bad expression: {exc}") from exc
 
     def _typed(self, row: dict[str, Any]) -> dict[str, Any]:
-        """Best-effort numeric typing so ``amount > 10`` works on CSV strings."""
-        out: dict[str, Any] = {}
-        for k, v in row.items():
-            if is_null(v):
-                out[k] = None
-            elif isinstance(v, str):
-                try:
-                    out[k] = coerce("integer", v)
-                except CoerceError:
-                    try:
-                        out[k] = coerce("float", v)
-                    except CoerceError:
-                        out[k] = v
-            else:
-                out[k] = v
-        return out
+        """Best-effort numeric typing so ``amount > 10`` works on CSV strings.
+
+        Only the fields the expression references are converted; typing every column of
+        every row dominated the runtime before this was restricted.
+        """
+        return {k: _loose(row[k]) for k in self.rule.fields if k in row}
+
+
+def _loose(v: Any) -> Any:
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        return None if is_null(v) else v
+    text = v.strip()
+    if not text or text.lower() in NULL_TOKENS:
+        return None
+    if "_" in text:
+        return v  # Python would read 1_000 as a number; DataForge does not
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        number = float(text)
+    except ValueError:
+        return v
+    return number if math.isfinite(number) else v
 
 
 class Filter(_Expr):

@@ -206,3 +206,29 @@ class RunTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LooseTypingTests(unittest.TestCase):
+    def test_loose_conversion_rules(self):
+        from dataforge.pipeline.steps import _loose
+        self.assertEqual(_loose(" 12 "), 12)
+        self.assertIsInstance(_loose("12"), int)
+        self.assertEqual(_loose("2.50"), 2.5)
+        self.assertIsNone(_loose(""))
+        self.assertIsNone(_loose("N/A"))
+        self.assertIsNone(_loose(None))
+        self.assertEqual(_loose("1_000"), "1_000")      # underscores are not digits here
+        self.assertEqual(_loose("inf"), "inf")          # non-finite stays text
+        self.assertEqual(_loose("nan"), "nan")
+        self.assertEqual(_loose("abc"), "abc")
+        self.assertEqual(_loose(5), 5)
+        self.assertIsNone(_loose(float("nan")))
+
+    def test_only_referenced_fields_are_typed(self):
+        step = build_step({"op": "filter", "expr": "a > 1"})
+        self.assertEqual(step._typed({"a": "5", "b": "7", "c": "x"}), {"a": 5})
+
+    def test_missing_referenced_field_counts_as_error_not_crash(self):
+        step = build_step({"op": "filter", "expr": "ghost > 1"})
+        self.assertIsNone(step.run({"a": "1"}))
+        self.assertEqual(step.stats.errors, 1)

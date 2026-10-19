@@ -59,6 +59,17 @@ python -m dataforge history demo/dataforge.json                       # recent r
 python -m dataforge history demo/dataforge.json --metric validity:amount   # sparkline trend per matching metric
 ```
 
+## Watching and exporting
+
+```bash
+python -m dataforge watch demo/dataforge.json --interval 5     # rerun when a source or reference file changes
+python -m dataforge export demo/dataforge.json --format csv --out metrics.csv
+python -m dataforge export demo/dataforge.json                  # full JSON: summary, latest metrics, issues
+```
+
+`watch` uses file size and modification time as a cheap change signal; the content-hash run id
+still prevents a duplicate run when a file is touched but unchanged.
+
 ## Comparing datasets
 
 ```bash
