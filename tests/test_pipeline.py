@@ -219,7 +219,7 @@ class LooseTypingTests(unittest.TestCase):
         self.assertIsNone(_loose(None))
         self.assertEqual(_loose("1_000"), "1_000")      # underscores are not digits here
         self.assertEqual(_loose("inf"), "inf")          # non-finite stays text
-        self.assertEqual(_loose("nan"), "nan")
+        self.assertIsNone(_loose("nan"))                 # "nan" is a null token everywhere in DataForge
         self.assertEqual(_loose("abc"), "abc")
         self.assertEqual(_loose(5), 5)
         self.assertIsNone(_loose(float("nan")))
