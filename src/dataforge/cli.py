@@ -20,6 +20,7 @@ from dataforge.pipeline import dry_run, load_pipeline, run_pipeline
 from dataforge.profile import infer_schema, profile_source
 from dataforge.report import render_dashboard
 from dataforge.schema import Schema, diff_schemas
+from dataforge.scoring import known_metric_ids, metric_trend, run_history, sparkline
 from dataforge.store import Store
 
 
@@ -182,6 +183,28 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0 if res.identical else 1
 
 
+def cmd_history(args: argparse.Namespace) -> int:
+    project = _project(args)
+    with Store(project.database) as store:
+        if args.metric:
+            matches = [m for m in known_metric_ids(store, args.dataset) if args.metric in m]
+            if not matches:
+                raise ConfigError(f"no metric id contains {args.metric!r}")
+            for mid in matches:
+                trend = metric_trend(store, mid)
+                values = [t["value"] for t in trend]
+                healthy = sum(t["healthy"] for t in trend)
+                print(f"{mid}  {sparkline(values)}  ({healthy}/{len(trend)} runs healthy)")
+            return 0
+        rows = run_history(store, args.dataset, args.limit)
+        print(f"{'started':<20}{'dataset':<14}{'status':<9}{'rows':>8}{'quar.':>7}{'healthy':>10}  run")
+        for r in rows:
+            health = f"{r['healthy']}/{r['metrics']}" if r["metrics"] else "-"
+            print(f"{r['started_at']:<20}{r['dataset']:<14}{r['status']:<9}{r['rows_total']:>8}"
+                  f"{r['rows_quarantined']:>7}{health:>10}  {r['run_id']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dataforge", description="Local-first data quality platform.")
     p.add_argument("--version", action="version", version=f"dataforge {__version__}")
@@ -204,6 +227,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fail-on-issues", action="store_true", help="exit 1 when any metric is unhealthy")
     s.add_argument("--now", help="ISO timestamp to use as the run time (default: current UTC)")
     s.set_defaults(func=cmd_run)
+
+    s = sub.add_parser("history", help="list past runs, or trend a metric across runs")
+    s.add_argument("config")
+    s.add_argument("--dataset")
+    s.add_argument("--limit", type=int, default=20)
+    s.add_argument("--metric", help="substring of a metric id, e.g. completeness:shipped_at")
+    s.set_defaults(func=cmd_history)
 
     s = sub.add_parser("report", help="render the HTML dashboard")
     s.add_argument("config")

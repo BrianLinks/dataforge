@@ -52,6 +52,13 @@ numeric infers as numeric so a few dirty values show up as violations rather tha
 turning the column into text (`--strict-types` disables this tolerance). Review the draft
 before using it.
 
+## Run history
+
+```bash
+python -m dataforge history demo/dataforge.json                       # recent runs, healthy/total metrics
+python -m dataforge history demo/dataforge.json --metric validity:amount   # sparkline trend per matching metric
+```
+
 ## Comparing datasets
 
 ```bash
