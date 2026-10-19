@@ -1,0 +1,130 @@
+import contextlib
+import csv
+import io
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from dataforge.cli import main
+from dataforge.config import load_project
+from dataforge.engine import run_dataset
+from dataforge.gen import GenSpec, write_csv_file, write_project
+from dataforge.report import export_json, export_metrics_csv, latest_metrics
+from dataforge.store import Store
+from dataforge.watch import signature, watch
+
+NOW = datetime(2026, 10, 17, 9, tzinfo=timezone.utc)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.cfg_path = write_project(self.dir, GenSpec(rows=200, null_rate=0, invalid_rate=0, duplicate_rate=0))
+        self.proj = load_project(self.cfg_path)
+        self.cfg = self.proj.datasets[0]
+        self.store = Store()
+        self.addCleanup(self.store.close)
+
+
+class WatchTests(Base):
+    def test_signature(self):
+        self.assertIsNotNone(signature(self.cfg.path))
+        self.assertIsNone(signature(self.dir / "absent"))
+
+    def test_runs_first_then_only_on_change(self):
+        def mutate_after_two_polls(seconds, state={"n": 0}):
+            state["n"] += 1
+            if state["n"] == 2:
+                write_csv_file(self.cfg.path, GenSpec(rows=200, seed=9, null_rate=0, invalid_rate=0, duplicate_rate=0))
+                os.utime(self.cfg.path, ns=(10**18, 10**18 + state["n"]))  # force a distinct mtime
+
+        events = watch(self.proj, self.store, interval=0, cycles=4, sleep=mutate_after_two_polls, clock=lambda: NOW)
+        self.assertEqual([(e.cycle, e.outcome.status) for e in events], [(1, "success"), (3, "success")])
+        self.assertEqual(len(self.store.runs()), 2)
+
+    def test_touched_but_identical_file_is_skipped_by_run_id(self):
+        def touch(seconds, state={"n": 0}):
+            state["n"] += 1
+            os.utime(self.cfg.path, ns=(10**18 + state["n"], 10**18 + state["n"]))
+
+        events = watch(self.proj, self.store, interval=0, cycles=3, sleep=touch, clock=lambda: NOW)
+        self.assertEqual([e.outcome.status for e in events], ["success", "skipped", "skipped"])
+        self.assertEqual(len(self.store.runs()), 1)
+
+    def test_run_first_false_waits_for_a_change(self):
+        events = watch(self.proj, self.store, interval=0, cycles=2, sleep=lambda s: None,
+                       clock=lambda: NOW, run_first=False)
+        self.assertEqual(events, [])
+
+    def test_deleted_file_surfaces_failure_then_recovers(self):
+        original = self.cfg.path.read_bytes()
+
+        def flip(seconds, state={"n": 0}):
+            state["n"] += 1
+            if state["n"] == 1:
+                self.cfg.path.unlink()
+            else:
+                self.cfg.path.write_bytes(original)
+
+        seen = []
+        watch(self.proj, self.store, interval=0, cycles=3, sleep=flip, clock=lambda: NOW, on_event=seen.append)
+        self.assertEqual([e.outcome.status for e in seen], ["success", "failed", "skipped"])
+
+
+class ExportTests(Base):
+    def populate(self):
+        write_csv_file(self.cfg.path, GenSpec(rows=200, seed=3, invalid_rate=0.2))
+        run_dataset(self.cfg, self.store, NOW, self.proj.output_dir)
+
+    def test_latest_metrics_and_csv(self):
+        self.populate()
+        rows = latest_metrics(self.store)
+        self.assertTrue(all(r["dataset"] == "orders" for r in rows))
+        text = export_metrics_csv(self.store)
+        parsed = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(parsed), len(rows))
+        self.assertEqual(list(parsed[0]), ["dataset", "run_id", "started_at", "metric_id", "family", "column",
+                                           "total", "failures", "healthy", "value", "detail"])
+        self.assertIn("False", {p["healthy"] for p in parsed})
+
+    def test_json_export_structure_and_determinism(self):
+        self.populate()
+        payload = json.loads(export_json(self.store))
+        self.assertEqual(set(payload), {"summary", "metrics", "issues"})
+        self.assertEqual(len(payload["summary"]["health"]), 6)
+        self.assertEqual(export_json(self.store), export_json(self.store))
+
+    def test_empty_store(self):
+        self.assertEqual(json.loads(export_json(Store()))["metrics"], [])
+        self.assertEqual(export_metrics_csv(Store()).strip(), ",".join(
+            ["dataset", "run_id", "started_at", "metric_id", "family", "column", "total", "failures", "healthy", "value", "detail"]))
+
+
+class CliTests(Base):
+    def cli(self, *a):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            return main(list(a)), out.getvalue()
+
+    def test_export_and_watch_commands(self):
+        code, out = self.cli("run", str(self.cfg_path), "--now", "2026-10-17T09:00:00")
+        self.assertEqual(code, 0)
+        code, out = self.cli("export", str(self.cfg_path), "--format", "csv")
+        self.assertIn("orders:completeness:order_id", out)
+        dest = self.dir / "e.json"
+        code, out = self.cli("export", str(self.cfg_path), "--out", str(dest))
+        self.assertEqual(code, 0)
+        self.assertIn("summary", json.loads(dest.read_text()))
+        code, out = self.cli("watch", str(self.cfg_path), "--interval", "0", "--cycles", "2")
+        self.assertEqual(code, 0)
+        self.assertIn("watching 1 dataset", out)
+        self.assertIn("content unchanged", out)  # same input as the earlier `run`
+
+
+if __name__ == "__main__":
+    unittest.main()

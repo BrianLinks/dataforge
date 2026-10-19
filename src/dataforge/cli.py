@@ -18,10 +18,11 @@ from dataforge.gen import GenSpec, write_project
 from dataforge.issues import assign, comment, list_issues, resolve
 from dataforge.pipeline import dry_run, load_pipeline, run_pipeline
 from dataforge.profile import infer_schema, profile_source
-from dataforge.report import render_dashboard
+from dataforge.report import export_json, export_metrics_csv, render_dashboard
 from dataforge.schema import Schema, diff_schemas
 from dataforge.scoring import known_metric_ids, metric_trend, run_history, sparkline
 from dataforge.store import Store
+from dataforge.watch import WatchEvent, watch
 
 
 def _now(value: str | None) -> datetime:
@@ -205,6 +206,42 @@ def cmd_history(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    project = _project(args)
+    with Store(project.database) as store:
+        text = export_json(store) if args.format == "json" else export_metrics_csv(store)
+    if args.out:
+        atomic_write_text(args.out, text)
+        print(f"wrote {args.out}")
+    else:
+        print(text, end="")
+    return 0
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    project = _project(args)
+
+    def show(event: WatchEvent) -> None:
+        o = event.outcome
+        if o.status == "failed":
+            print(f"[{event.cycle}] {event.dataset}: FAILED - {o.error}", flush=True)
+        elif o.status == "skipped":
+            print(f"[{event.cycle}] {event.dataset}: file touched, content unchanged", flush=True)
+        else:
+            print(f"[{event.cycle}] {event.dataset}: {o.rows_total} rows, {len(o.unhealthy)} unhealthy metrics, "
+                  f"issues +{o.issues.opened}/auto-resolved {o.issues.auto_resolved}", flush=True)
+            for line in explain(o):
+                print(f"    - {line}", flush=True)
+
+    print(f"watching {len(project.datasets)} dataset(s) every {args.interval:g}s (Ctrl-C to stop)", flush=True)
+    try:
+        with Store(project.database) as store:
+            watch(project, store, args.interval, args.cycles, on_event=show)
+    except KeyboardInterrupt:
+        print("stopped")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dataforge", description="Local-first data quality platform.")
     p.add_argument("--version", action="version", version=f"dataforge {__version__}")
@@ -234,6 +271,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--limit", type=int, default=20)
     s.add_argument("--metric", help="substring of a metric id, e.g. completeness:shipped_at")
     s.set_defaults(func=cmd_history)
+
+    s = sub.add_parser("export", help="export dashboard numbers as JSON or latest metrics as CSV")
+    s.add_argument("config")
+    s.add_argument("--format", choices=["json", "csv"], default="json")
+    s.add_argument("--out")
+    s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser("watch", help="rerun checks whenever a source file changes")
+    s.add_argument("config")
+    s.add_argument("--interval", type=float, default=5.0)
+    s.add_argument("--cycles", type=int, help="stop after N polls (default: run until interrupted)")
+    s.set_defaults(func=cmd_watch)
 
     s = sub.add_parser("report", help="render the HTML dashboard")
     s.add_argument("config")
