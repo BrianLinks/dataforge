@@ -13,7 +13,7 @@ from dataforge.schema import Schema
 _PROJECT_KEYS = {"database", "output_dir", "datasets"}
 _DATASET_KEYS = {
     "name", "path", "format", "delimiter", "schema", "freshness", "distribution",
-    "completeness", "validity", "rules", "rules_max_failure_rate", "chunk_size",
+    "completeness", "validity", "rules", "rules_max_failure_rate", "chunk_size", "references",
 }
 
 
@@ -31,6 +31,7 @@ class DatasetConfig:
     rules: dict[str, str] = field(default_factory=dict)
     rules_max_failure_rate: float = 0.0
     chunk_size: int = 5000
+    references: tuple[dict[str, Any], ...] = ()
 
     def fingerprint(self) -> dict[str, Any]:
         """Everything that can change a run's outcome, for the run-id hash."""
@@ -39,6 +40,7 @@ class DatasetConfig:
             "freshness": self.freshness, "distribution": self.distribution,
             "completeness": self.completeness, "validity": self.validity,
             "rules": self.rules, "rules_max_failure_rate": self.rules_max_failure_rate,
+            "references": [{**r, "path": str(r["path"])} for r in self.references],
         }
 
 
@@ -138,11 +140,33 @@ def _parse_dataset(i: int, raw: Any, base: Path) -> DatasetConfig:
     chunk = raw.get("chunk_size", 5000)
     if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 1:
         raise ConfigError(f"{where}.chunk_size: must be a positive integer")
+    references = _parse_references(where, raw.get("references", []), schema, base)
     return DatasetConfig(
         name=raw["name"], path=safe_path(base, raw["path"]), schema=schema,
         format=raw.get("format"), delimiter=raw.get("delimiter"), freshness=freshness,
         distribution=dist, completeness=comp, validity=val, rules=dict(rules),
         rules_max_failure_rate=_num(f"{where}.rules_max_failure_rate",
                                     raw.get("rules_max_failure_rate", 0.0), 0, 1),
-        chunk_size=chunk,
+        chunk_size=chunk, references=references,
     )
+
+
+def _parse_references(where: str, raw: Any, schema: Schema, base: Path) -> tuple[dict[str, Any], ...]:
+    if not isinstance(raw, list):
+        raise ConfigError(f"{where}.references: expected a list")
+    out = []
+    for j, ref in enumerate(raw):
+        at = f"{where}.references[{j}]"
+        if not isinstance(ref, dict) or set(ref) - {"column", "path", "key", "format", "max_failure_rate"}:
+            raise ConfigError(f"{at}: allowed keys are column, path, key, format, max_failure_rate")
+        for req in ("column", "path", "key"):
+            if not isinstance(ref.get(req), str) or not ref[req]:
+                raise ConfigError(f"{at}.{req}: required string")
+        if ref["column"] not in schema.field_names:
+            raise ConfigError(f"{at}.column: unknown field {ref['column']!r}")
+        out.append({
+            "column": ref["column"], "path": safe_path(base, ref["path"]), "key": ref["key"],
+            "format": ref.get("format"),
+            "max_failure_rate": _num(f"{at}.max_failure_rate", ref.get("max_failure_rate", 0.0), 0, 1),
+        })
+    return tuple(out)

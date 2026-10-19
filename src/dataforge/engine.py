@@ -12,6 +12,7 @@ from dataforge.checks import (
     UniquenessCheck, ValidityCheck, build_context, schema_conformance,
 )
 from dataforge.checks.base import Check
+from dataforge.checks.referential import ReferenceCheck, load_reference_keys
 from dataforge.config import DatasetConfig
 from dataforge.errors import DataForgeError
 from dataforge.fsutil import atomic_write_text
@@ -54,6 +55,10 @@ def build_checks(cfg: DatasetConfig, store: Store, now: datetime) -> list[Check]
                           columns=cfg.distribution.get("columns"),
                           psi_alert=cfg.distribution.get("psi_alert", 0.2)),
     ]
+    for ref in cfg.references:
+        keys = load_reference_keys(ref["path"], ref["key"], schema.field(ref["column"]), ref["format"])
+        checks.append(ReferenceCheck(cfg.name, ref["column"], f"{ref['path'].name}.{ref['key']}", keys,
+                                     ref["max_failure_rate"]))
     if cfg.freshness:
         checks.append(FreshnessCheck(cfg.name, schema, cfg.freshness["column"],
                                      cfg.freshness["max_age_hours"], now))
@@ -68,7 +73,8 @@ def run_dataset(cfg: DatasetConfig, store: Store, now: datetime, output_dir: Pat
                 force: bool = False, auto_resolve: bool = True) -> RunOutcome:
     started = iso(now)
     input_hash = file_sha256(cfg.path) if cfg.path.is_file() else "missing"
-    config_hash = stable_hash(cfg.fingerprint())
+    config_hash = stable_hash({**cfg.fingerprint(), "reference_hashes": [
+        file_sha256(r["path"]) if Path(r["path"]).is_file() else "missing" for r in cfg.references]})
     run_id = make_run_id(cfg.name, input_hash, config_hash, salt=started if force else "")
     if store.run_exists(run_id):
         prior = store.get_run(run_id) or {}
