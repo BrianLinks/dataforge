@@ -33,6 +33,7 @@ and configuration); add `--force` to record another run.
 | Validity | type coercion, ranges, lengths, regex, enums, plus source-vs-schema column agreement |
 | Distributions | PSI and KS drift for numeric columns, PSI for categorical (enum) columns, against a baseline stored from the first run |
 | Pipeline reliability | freshness of a timestamp column against a maximum age, plus run success |
+| Referential | values missing from another dataset's key column (counted under validity) |
 | Custom | cross-field rules written in a small safe expression language |
 
 Rule example: `shipped_at >= created_at and amount > 0`. Rules touching a null value are
@@ -50,6 +51,27 @@ small enums, and only adds numeric bounds with `--bounds`. A column that is at l
 numeric infers as numeric so a few dirty values show up as violations rather than silently
 turning the column into text (`--strict-types` disables this tolerance). Review the draft
 before using it.
+
+## Comparing datasets
+
+```bash
+python -m dataforge compare yesterday.csv today.csv --key order_id --ignore updated_at
+```
+
+Reports added, removed, changed and unchanged rows by key, the columns that changed most, and
+sample cell-level differences. Exits 1 when the files differ, so it works as a CI gate. Column
+counts are exact up to 10,000 changed rows and labelled as partial beyond that.
+
+## Referential integrity
+
+Declare references in the dataset config and every value must exist in the other file's key
+column (nulls are left to the completeness check):
+
+```json
+"references": [{"column": "customer_id", "path": "data/customers.csv", "key": "id"}]
+```
+
+The reference file's content is part of the run id, so a changed reference triggers a new run.
 
 ## Transformations
 
@@ -95,6 +117,7 @@ src/dataforge/
   store/     SQLite run store with migrations
   scoring/   coverage, reliability and health scores
   issues/    issue lifecycle and response statistics
+  compare/   key-based dataset diff
   report/    inline-SVG dashboard
   engine.py  run orchestration      cli.py  command line      gen.py  synthetic data
 ```
