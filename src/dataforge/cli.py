@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dataforge import __version__
+from dataforge.compare import compare_sources, summarize
 from dataforge.config import ProjectConfig, load_project
 from dataforge.engine import explain, iso, run_dataset
 from dataforge.errors import ConfigError, DataForgeError
@@ -171,6 +172,16 @@ def cmd_infer_schema(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    res = compare_sources(args.old, args.new, args.key, ignore=args.ignore, sample=args.sample)
+    if args.json:
+        print(json.dumps(res.to_dict(), indent=2, sort_keys=True))
+    else:
+        for line in summarize(res):
+            print(line)
+    return 0 if res.identical else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dataforge", description="Local-first data quality platform.")
     p.add_argument("--version", action="version", version=f"dataforge {__version__}")
@@ -230,6 +241,15 @@ def build_parser() -> argparse.ArgumentParser:
                            help="widen a column's type on any stray value (default tolerates up to 3%%)")
             s.add_argument("--bounds", action="store_true", help="also record observed min/max/max_length")
         s.set_defaults(func=fn)
+
+    s = sub.add_parser("compare", help="diff two datasets by key (exit 1 if they differ)")
+    s.add_argument("old")
+    s.add_argument("new")
+    s.add_argument("--key", nargs="+", required=True, help="one or more key columns")
+    s.add_argument("--ignore", nargs="*", default=[], help="columns to leave out of the comparison")
+    s.add_argument("--sample", type=int, default=25)
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_compare)
 
     s = sub.add_parser("transform", help="apply a transformation pipeline")
     s.add_argument("--input", required=True)

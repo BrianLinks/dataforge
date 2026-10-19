@@ -143,3 +143,20 @@ class ProfileCliTests(unittest.TestCase):
 
     def test_errors(self):
         self.assertEqual(cli("profile", str(self.dir / "none.csv"))[0], 2)
+
+
+class CompareCliTests(unittest.TestCase):
+    def test_compare_exit_codes_and_json(self):
+        with tempfile.TemporaryDirectory() as t:
+            a, b = Path(t) / "a.csv", Path(t) / "b.csv"
+            a.write_text("id,v\n1,x\n2,y\n")
+            b.write_text("id,v\n1,x\n2,y\n")
+            code, out, _ = cli("compare", str(a), str(b), "--key", "id")
+            self.assertEqual(code, 0)
+            b.write_text("id,v\n1,x\n2,z\n3,w\n")
+            code, out, _ = cli("compare", str(a), str(b), "--key", "id")
+            self.assertEqual(code, 1)
+            self.assertIn("added 1", out)
+            code, out, _ = cli("compare", str(a), str(b), "--key", "id", "--json")
+            self.assertEqual(json.loads(out)["changes_by_column"], {"v": 1})
+            self.assertEqual(cli("compare", str(a), str(b), "--key", "nope")[0], 2)
