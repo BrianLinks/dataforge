@@ -160,3 +160,22 @@ class CompareCliTests(unittest.TestCase):
             code, out, _ = cli("compare", str(a), str(b), "--key", "id", "--json")
             self.assertEqual(json.loads(out)["changes_by_column"], {"v": 1})
             self.assertEqual(cli("compare", str(a), str(b), "--key", "nope")[0], 2)
+
+
+class PipeTests(unittest.TestCase):
+    def test_closed_pipe_exits_cleanly(self):
+        """Best-effort: whether EPIPE actually occurs depends on pipe timing, so this guards
+        against regressions rather than proving the handler ran."""
+        import subprocess
+        import sys
+        from dataforge.gen import GenSpec, write_csv_file
+        with tempfile.TemporaryDirectory() as t:
+            src = write_csv_file(Path(t) / "o.csv", GenSpec(rows=50))
+            env = {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), "PATH": "/usr/bin:/bin"}
+            proc = subprocess.Popen([sys.executable, "-m", "dataforge", "profile", str(src)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+            proc.stdout.readline()
+            proc.stdout.close()  # reader goes away mid-output
+            err = proc.stderr.read().decode()
+            self.assertEqual(proc.wait(), 0)
+            self.assertNotIn("Traceback", err)
