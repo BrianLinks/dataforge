@@ -1,10 +1,12 @@
 """Shared types for the check engine."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from dataforge.schema import CoerceError, Schema, coerce, is_null
+from dataforge.schema import COERCERS, CoerceError, Schema
+from dataforge.schema.coerce import NULL_TOKENS, is_null
 
 FAMILIES = (
     "pipeline_reliability", "uniqueness", "completeness", "distribution", "validity", "custom",
@@ -65,21 +67,45 @@ class Check(Protocol):
     def results(self) -> list[MetricResult]: ...
 
 
+_PLANS: dict[int, tuple[Schema, tuple[tuple[str, Callable[[Any], Any]], ...]]] = {}
+
+
+def _plan(schema: Schema) -> tuple[tuple[str, Callable[[Any], Any]], ...]:
+    """Per-schema (field, coercer) pairs, built once. The cache pins the schema object so a
+    recycled ``id`` can never alias a different schema."""
+    cached = _PLANS.get(id(schema))
+    if cached is not None and cached[0] is schema:
+        return cached[1]
+    plan = tuple((f.name, COERCERS[f.type]) for f in schema.fields)
+    if len(_PLANS) > 256:
+        _PLANS.clear()
+    _PLANS[id(schema)] = (schema, plan)
+    return plan
+
+
 def build_context(schema: Schema, index: int, raw: dict[str, Any]) -> RowContext:
     typed: dict[str, Any] = {}
     nulls: set[str] = set()
     errors: dict[str, str] = {}
-    for fld in schema.fields:
-        value = raw.get(fld.name)
-        if is_null(value):
-            typed[fld.name] = None
-            nulls.add(fld.name)
+    get = raw.get
+    for name, convert in _plan(schema):
+        value = get(name)
+        if value is None:
+            null = True
+        elif value.__class__ is str:  # the common case for CSV: avoid the generic is_null
+            stripped = value.strip()
+            null = not stripped or stripped.lower() in NULL_TOKENS
+        else:
+            null = is_null(value)
+        if null:
+            typed[name] = None
+            nulls.add(name)
             continue
         try:
-            typed[fld.name] = coerce(fld.type, value)
+            typed[name] = convert(value)
         except CoerceError as exc:
-            typed[fld.name] = None
-            errors[fld.name] = str(exc)
+            typed[name] = None
+            errors[name] = str(exc)
     return RowContext(index, raw, typed, frozenset(nulls), errors)
 
 

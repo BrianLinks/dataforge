@@ -124,7 +124,7 @@ src/dataforge/
 
 ## Limits
 
-- Throughput is roughly 8k rows/s for the three core checks on a laptop-class CPU (measured,
+- Throughput is roughly 70k rows/s for the three core checks in the development sandbox (measured,
   see `docs/BENCHMARKS.md`); this is a quality tool for datasets in the millions of rows, not
   a warehouse engine.
 - Uniqueness keeps seen keys in memory, so very high-cardinality unique columns on very large

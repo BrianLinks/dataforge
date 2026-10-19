@@ -1,7 +1,7 @@
 """Benchmark: chunked streaming run vs. loading every record into memory first.
 
 Usage: PYTHONPATH=src python benchmarks/bench_chunked.py [rows]
-Prints wall time and peak traced memory for each strategy on seeded synthetic data.
+Prints untraced wall time and, from a second traced pass, peak memory for each strategy on seeded synthetic data.
 """
 from __future__ import annotations
 
@@ -19,8 +19,11 @@ from dataforge.schema import Schema
 from dataforge.gen import ORDERS_SCHEMA
 
 
-def run(path: Path, schema: Schema, materialise: bool) -> tuple[float, float]:
-    tracemalloc.start()
+def run(path: Path, schema: Schema, materialise: bool, trace: bool) -> tuple[float, float]:
+    """Run once; ``trace`` toggles tracemalloc, which slows execution several-fold, so time and
+    memory are measured in separate passes."""
+    if trace:
+        tracemalloc.start()
     started = time.perf_counter()
     checks = [CompletenessCheck("o", schema), UniquenessCheck("o", schema), ValidityCheck("o", schema)]
     source = open_source(path)
@@ -32,8 +35,10 @@ def run(path: Path, schema: Schema, materialise: bool) -> tuple[float, float]:
     for check in checks:
         check.results()
     elapsed = time.perf_counter() - started
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    peak = 0
+    if trace:
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
     return elapsed, peak / 1e6
 
 
@@ -44,8 +49,9 @@ def main() -> None:
         path = write_csv_file(Path(tmp) / "bench.csv", GenSpec(rows=rows))
         print(f"{rows:,} rows, {path.stat().st_size / 1e6:.1f} MB, {datetime.now(timezone.utc):%Y-%m-%d}")
         for label, mat in (("streaming", False), ("in-memory", True)):
-            secs, peak = run(path, schema, mat)
-            print(f"{label:<10} {secs:7.2f}s  peak {peak:8.1f} MB  {rows / secs:10,.0f} rows/s")
+            secs, _ = run(path, schema, mat, trace=False)
+            _, peak = run(path, schema, mat, trace=True)
+            print(f"{label:<10} {secs:7.2f}s  {rows / secs:10,.0f} rows/s   peak {peak:8.1f} MB (traced run)")
 
 
 if __name__ == "__main__":

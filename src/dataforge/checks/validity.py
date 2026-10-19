@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataforge.checks.base import MetricResult, RowContext, Violation, metric_id, show
-from dataforge.schema import Schema, check_constraints
+from dataforge.schema import Schema, constraint_checker
 
 
 class ValidityCheck:
@@ -13,18 +13,23 @@ class ValidityCheck:
         self.total = {f.name: 0 for f in schema.fields}
         self.bad = {f.name: 0 for f in schema.fields}
         self.samples: dict[str, list[Violation]] = {f.name: [] for f in schema.fields}
+        self._checkers = {f.name: constraint_checker(f) for f in schema.fields}
 
     def observe(self, ctx: RowContext) -> None:
-        for fld in self.schema.fields:
-            name = fld.name
-            if name in ctx.nulls:
+        nulls, errors = ctx.nulls, ctx.coerce_errors
+        for name, checker in self._checkers.items():
+            if name in nulls:
                 continue  # completeness owns nulls
             self.total[name] += 1
-            codes: list[tuple[str, str]] = []
-            if name in ctx.coerce_errors:
-                codes.append(("type_mismatch", ctx.coerce_errors[name]))
+            if name in errors:
+                codes = [("type_mismatch", errors[name])]
+            elif checker is None:
+                continue
             else:
-                codes.extend((c, c.replace("_", " ")) for c in check_constraints(fld, ctx.typed[name]))
+                found = checker(ctx.typed[name])
+                if not found:
+                    continue
+                codes = [(c, c.replace("_", " ")) for c in found]
             if codes:
                 self.bad[name] += 1
                 for code, message in codes:

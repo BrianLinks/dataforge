@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any
 
@@ -48,89 +49,130 @@ def parse_date(text: str) -> date:
         raise CoerceError(f"not an ISO date: {text!r}") from exc
 
 
+def _to_string(raw: Any) -> Any:
+    if isinstance(raw, str):
+        return raw
+    if isinstance(raw, (dict, list)):
+        raise CoerceError("expected a scalar, got a container")
+    return str(raw)
+
+
+def _to_integer(raw: Any) -> Any:
+    if isinstance(raw, str):
+        try:
+            return int(raw.strip().replace("_", "x"))
+        except ValueError as exc:
+            raise CoerceError(f"not an integer: {raw!r}") from exc
+    if isinstance(raw, bool):
+        raise CoerceError("boolean is not an integer")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        if raw.is_integer():
+            return int(raw)
+        raise CoerceError(f"{raw!r} is not integral")
+    raise CoerceError(f"cannot read {type(raw).__name__} as integer")
+
+
+def _to_float(raw: Any) -> Any:
+    if isinstance(raw, str):
+        try:
+            value = float(raw.strip().replace("_", "x"))
+        except ValueError as exc:
+            raise CoerceError(f"not a number: {raw!r}") from exc
+    elif isinstance(raw, bool):
+        raise CoerceError("boolean is not a float")
+    elif isinstance(raw, (int, float)):
+        value = float(raw)
+    else:
+        raise CoerceError(f"cannot read {type(raw).__name__} as float")
+    if math.isinf(value) or math.isnan(value):
+        raise CoerceError("non-finite number")
+    return value
+
+
+def _to_boolean(raw: Any) -> Any:
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, int) and raw in (0, 1):
+        return bool(raw)
+    if isinstance(raw, str):
+        token = raw.strip().lower()
+        if token in _TRUE:
+            return True
+        if token in _FALSE:
+            return False
+    raise CoerceError(f"not a boolean: {raw!r}")
+
+
+def _to_date(raw: Any) -> Any:
+    if isinstance(raw, str):
+        return parse_date(raw)
+    if isinstance(raw, datetime):
+        return raw.date()
+    if isinstance(raw, date):
+        return raw
+    raise CoerceError(f"cannot read {type(raw).__name__} as date")
+
+
+def _to_datetime(raw: Any) -> Any:
+    if isinstance(raw, str):
+        return parse_datetime(raw)
+    if isinstance(raw, datetime):
+        return raw
+    raise CoerceError(f"cannot read {type(raw).__name__} as datetime")
+
+
+COERCERS: dict[str, Callable[[Any], Any]] = {
+    "string": _to_string, "integer": _to_integer, "float": _to_float,
+    "boolean": _to_boolean, "date": _to_date, "datetime": _to_datetime,
+}
+
+
 def coerce(ftype: str, raw: Any) -> Any:
     """Convert ``raw`` to ``ftype``. Callers must handle nulls before calling."""
-    if ftype == "string":
-        if isinstance(raw, (dict, list)):
-            raise CoerceError("expected a scalar, got a container")
-        return raw if isinstance(raw, str) else str(raw)
-    if ftype == "integer":
-        if isinstance(raw, bool):
-            raise CoerceError("boolean is not an integer")
-        if isinstance(raw, int):
-            return raw
-        if isinstance(raw, float):
-            if raw.is_integer():
-                return int(raw)
-            raise CoerceError(f"{raw!r} is not integral")
-        if isinstance(raw, str):
-            try:
-                return int(raw.strip().replace("_", "x"))
-            except ValueError as exc:
-                raise CoerceError(f"not an integer: {raw!r}") from exc
-        raise CoerceError(f"cannot read {type(raw).__name__} as integer")
-    if ftype == "float":
-        if isinstance(raw, bool):
-            raise CoerceError("boolean is not a float")
-        if isinstance(raw, (int, float)):
-            value = float(raw)
-        elif isinstance(raw, str):
-            try:
-                value = float(raw.strip().replace("_", "x"))
-            except ValueError as exc:
-                raise CoerceError(f"not a number: {raw!r}") from exc
-        else:
-            raise CoerceError(f"cannot read {type(raw).__name__} as float")
-        if math.isinf(value) or math.isnan(value):
-            raise CoerceError("non-finite number")
-        return value
-    if ftype == "boolean":
-        if isinstance(raw, bool):
-            return raw
-        if isinstance(raw, int) and raw in (0, 1):
-            return bool(raw)
-        if isinstance(raw, str):
-            token = raw.strip().lower()
-            if token in _TRUE:
-                return True
-            if token in _FALSE:
-                return False
-        raise CoerceError(f"not a boolean: {raw!r}")
-    if ftype == "date":
-        if isinstance(raw, datetime):
-            return raw.date()
-        if isinstance(raw, date):
-            return raw
-        if isinstance(raw, str):
-            return parse_date(raw)
-        raise CoerceError(f"cannot read {type(raw).__name__} as date")
-    if ftype == "datetime":
-        if isinstance(raw, datetime):
-            return raw
-        if isinstance(raw, str):
-            return parse_datetime(raw)
-        raise CoerceError(f"cannot read {type(raw).__name__} as datetime")
-    raise CoerceError(f"unknown type {ftype!r}")
+    try:
+        fn = COERCERS[ftype]
+    except KeyError:
+        raise CoerceError(f"unknown type {ftype!r}") from None
+    return fn(raw)
 
 
 def check_constraints(fld: Field, value: Any) -> list[str]:
     """Return violation codes for an already-coerced, non-null ``value``."""
-    codes: list[str] = []
-    if fld.type in ("integer", "float"):
-        if fld.min is not None and value < fld.min:
+    checker = constraint_checker(fld)
+    return checker(value) if checker else []
+
+
+def constraint_checker(fld: Field) -> Callable[[Any], list[str]] | None:
+    """Precompile a field's constraints into one closure, or ``None`` if it has none."""
+    numeric = fld.type in ("integer", "float")
+    lo, hi = (fld.min, fld.max) if numeric else (None, None)
+    is_str = fld.type == "string"
+    min_len, max_len = (fld.min_length, fld.max_length) if is_str else (None, None)
+    pattern = re.compile(fld.pattern) if is_str and fld.pattern is not None else None
+    enum_keys = {_enum_key(v) for v in fld.enum} if fld.enum is not None else None
+    if lo is None and hi is None and min_len is None and max_len is None and pattern is None \
+            and enum_keys is None:
+        return None
+
+    def check(value: Any) -> list[str]:
+        codes: list[str] = []
+        if lo is not None and value < lo:
             codes.append("below_min")
-        if fld.max is not None and value > fld.max:
+        if hi is not None and value > hi:
             codes.append("above_max")
-    if fld.type == "string":
-        if fld.min_length is not None and len(value) < fld.min_length:
+        if min_len is not None and len(value) < min_len:
             codes.append("too_short")
-        if fld.max_length is not None and len(value) > fld.max_length:
+        if max_len is not None and len(value) > max_len:
             codes.append("too_long")
-        if fld.pattern is not None and re.fullmatch(fld.pattern, value) is None:
+        if pattern is not None and pattern.fullmatch(value) is None:
             codes.append("pattern_mismatch")
-    if fld.enum is not None and _enum_key(value) not in {_enum_key(v) for v in fld.enum}:
-        codes.append("not_in_enum")
-    return codes
+        if enum_keys is not None and _enum_key(value) not in enum_keys:
+            codes.append("not_in_enum")
+        return codes
+
+    return check
 
 
 def _enum_key(value: Any) -> Any:
