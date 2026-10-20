@@ -1,0 +1,22 @@
+{
+  "database": ".dataforge/retail.db",
+  "output_dir": "out",
+  "notifications": [{"file": "out/events.jsonl"}],
+  "datasets": [
+    {
+      "name": "customers", "path": "data/customers.csv", "schema": "schemas/customers.json",
+      "distribution": {"columns": ["country", "tier"]}
+    },
+    {
+      "name": "orders", "path": "data/orders.csv", "schema": "schemas/orders.json",
+      "freshness": {"column": "order_date", "max_age_hours": 24},
+      "distribution": {"columns": ["total", "status"]},
+      "references": [{"column": "customer_id", "path": "data/customers.csv", "key": "customer_id"}]
+    },
+    {
+      "name": "payments", "path": "data/payments.csv", "schema": "schemas/payments.json",
+      "freshness": {"column": "paid_at", "max_age_hours": 24},
+      "references": [{"column": "order_id", "path": "data/orders.csv", "key": "order_id"}]
+    }
+  ]
+}

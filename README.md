@@ -24,6 +24,11 @@ python -m dataforge issues demo/dataforge.json list
 Running `run` again on unchanged input is a no-op (the run id is derived from the input hash
 and configuration); add `--force` to record another run.
 
+## Worked example
+
+`examples/retail/` is a three-table project (customers, orders, payments) with planted defects
+and a walkthrough: see `examples/retail/README.md`.
+
 ## What it checks
 
 | Family | What is measured |

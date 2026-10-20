@@ -1,0 +1,11 @@
+{
+  "name": "customers", "version": 1, "primary_key": ["customer_id"],
+  "fields": [
+    {"name": "customer_id", "type": "integer", "nullable": false, "unique": true, "min": 1},
+    {"name": "email", "type": "string", "nullable": false, "unique": true, "pattern": "[^@\\s]+@[^@\\s]+\\.\\w+"},
+    {"name": "country", "type": "string", "nullable": false, "enum": ["KE", "UG", "TZ", "RW"]},
+    {"name": "tier", "type": "string", "enum": ["basic", "pro"]},
+    {"name": "signup_date", "type": "date", "nullable": false}
+  ],
+  "rules": ["signup_date <= date('2026-10-17')"]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "orders", "version": 1, "primary_key": ["order_id"],
+  "fields": [
+    {"name": "order_id", "type": "integer", "nullable": false, "unique": true, "min": 1},
+    {"name": "customer_id", "type": "integer", "nullable": false},
+    {"name": "order_date", "type": "datetime", "nullable": false},
+    {"name": "total", "type": "float", "nullable": false, "min": 0, "max": 100000},
+    {"name": "status", "type": "string", "enum": ["new", "paid", "shipped", "void"]}
+  ]
+}

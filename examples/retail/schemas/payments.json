@@ -1,0 +1,10 @@
+{
+  "name": "payments", "version": 1, "primary_key": ["payment_id"],
+  "fields": [
+    {"name": "payment_id", "type": "integer", "nullable": false, "unique": true},
+    {"name": "order_id", "type": "integer", "nullable": false},
+    {"name": "paid_at", "type": "datetime", "nullable": false},
+    {"name": "amount", "type": "float", "nullable": false}
+  ],
+  "rules": ["amount > 0"]
+}
