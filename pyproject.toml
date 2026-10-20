@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dataforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first data quality and observability platform (CSV/JSON/JSONL)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,6 +19,9 @@ dataforge = "dataforge.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+dataforge = ["py.typed"]
 
 [tool.ruff]
 line-length = 100

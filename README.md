@@ -165,4 +165,6 @@ src/dataforge/
   files need memory proportional to the number of distinct keys.
 - Drift checks cover numeric columns and string columns with an enum or an explicit entry in `distribution.columns`; free-text columns are not drift-checked by default.
 
+Full option reference: `docs/CONFIG.md`. Design notes: `docs/ARCHITECTURE.md`. Contributing: `CONTRIBUTING.md`.
+
 MIT licensed.

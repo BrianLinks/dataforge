@@ -1,0 +1,45 @@
+# Contributing
+
+## Setup
+
+```bash
+git clone <repo> && cd dataforge
+pip install -e ".[dev]"      # pytest, hypothesis, ruff, mypy, coverage
+make test                    # stdlib unittest; no installs needed
+```
+
+## Before sending a change
+
+```bash
+ruff check src tests
+mypy src
+coverage run -m pytest && coverage report --fail-under=85
+```
+
+CI runs the same commands on Python 3.10-3.12.
+
+## Conventions
+
+- Standard library only at runtime. A new runtime dependency needs an ADR in `docs/adr/`.
+- Tests subclass `unittest.TestCase` so they run under both `unittest` and `pytest`. Use
+  `tests/props.py` (`forall`) for seeded property tests; put shrinking-dependent properties in
+  `tests/test_hypothesis.py`.
+- Every user-facing error is a `DataForgeError` subclass with a message that says what to fix and
+  where (config path, row number, column).
+- Anything written to disk goes through `fsutil.atomic_write_text` or the pipeline's
+  partial-file-then-rename flow.
+- Reports and exports must be deterministic: no wall-clock reads inside rendering; pass the time in.
+- Performance claims need a number from `benchmarks/` with the date and caveats in
+  `docs/BENCHMARKS.md`. Never report a figure taken under `tracemalloc` as throughput.
+
+## Commits
+
+Small, real steps with conventional prefixes (`feat`, `fix`, `perf`, `test`, `docs`, `refactor`,
+`chore`). Do not squash history.
+
+## Adding a check family
+
+1. Implement `observe(RowContext)` and `results() -> list[MetricResult]` in `src/dataforge/checks/`.
+2. Set `covers` on each metric so the coverage score counts it.
+3. Wire it into `engine.build_checks`, add config parsing if it needs options.
+4. Test the check directly and through `run_dataset`.

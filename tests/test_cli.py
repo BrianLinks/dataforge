@@ -105,7 +105,7 @@ class CliTests(unittest.TestCase):
     def test_version(self):
         code, out, _ = cli("--version")
         self.assertEqual(code, 0)
-        self.assertIn("dataforge 0.1.0", out)
+        self.assertIn("dataforge 0.2.0", out)
 
 
 if __name__ == "__main__":

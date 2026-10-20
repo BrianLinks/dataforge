@@ -1,20 +1,26 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-10-20
 ### Added
-- Notification hooks (JSONL file or local command) for opened/resolved issues and failed runs.
-- `watch` and `export` commands.
-- Pipeline benchmark; expression steps now type only referenced fields (~2.8x faster).
-
-## [0.2.0] - 2026-10-19
-### Added
-- `profile` and `infer-schema` commands backed by a streaming column profiler.
+- `profile` and `infer-schema` commands backed by a streaming column profiler, with tolerant
+  type inference (`--strict-types` to disable).
 - Categorical drift (PSI) for enum string columns, persisted alongside numeric baselines.
-- `history` command with per-metric sparkline trends.
-- ~1.8x faster core checks (table-driven coercion, precompiled constraints).
-- `compare` command: key-based dataset diff with bounded column-level explanations.
+- `compare` command: key-based dataset diff with bounded, labelled column-level explanations.
 - Referential-integrity checks against other datasets (`references` in config).
-- Type-inference tolerance for columns with a small share of stray values.
+- `history` command with per-metric sparkline trends.
+- `watch` and `export` commands.
+- Notification hooks (JSONL file or local command) for opened/resolved issues and failed runs.
+- Configuration reference, contributing guide and `py.typed` marker.
+
+### Changed
+- Core checks are ~1.8x faster (table-driven coercion, precompiled constraints); pipeline
+  expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
+
+### Fixed
+- Constant-valued baselines now detect drift to a new value.
+- Dashboard charts use whole-number ticks for counts and no longer clip the last date label.
+- The CLI exits cleanly when its output pipe is closed early.
+- Benchmarks no longer report throughput measured under `tracemalloc`.
 
 ## [0.1.0] - 2026-10-18
 ### Added
@@ -24,4 +30,4 @@
 - SQLite run store with migrations, idempotent runs and issue lifecycle.
 - Coverage, reliability and metric-health scoring; inline-SVG HTML dashboard.
 - Declarative transformation pipelines with dry-run and crash-safe resume.
-- CLI (`init validate run report issues diff-schema transform`), seeded data generator.
+- CLI and a seeded synthetic data generator.
