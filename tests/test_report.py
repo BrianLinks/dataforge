@@ -123,3 +123,25 @@ class DashboardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AxisTests(unittest.TestCase):
+    def test_count_series_gets_whole_number_ticks(self):
+        svg = line_chart({"t": [("2026-10-01", 1.0), ("2026-10-02", 1.0)]})
+        ticks = re.findall(r'class="tick">([^<]+)</text>', svg)
+        y_ticks = [t for t in ticks if not t.startswith("10-")]
+        self.assertEqual(y_ticks, ["0", "1", "2", "3", "4"])
+
+    def test_end_labels_are_anchored_inward(self):
+        svg = line_chart({"t": [("2026-10-01", 1.0), ("2026-10-05", 2.0), ("2026-10-17", 3.0)]})
+        self.assertRegex(svg, r'text-anchor="start" class="tick">10-01<')
+        self.assertRegex(svg, r'text-anchor="end" class="tick">10-17<')
+        self.assertRegex(svg, r'text-anchor="middle" class="tick">10-05<')
+
+    def test_single_point_label_stays_centred(self):
+        svg = line_chart({"t": [("2026-10-01", 1.0)]})
+        self.assertRegex(svg, r'text-anchor="middle" class="tick">10-01<')
+
+    def test_fractional_data_keeps_nice_scale(self):
+        svg = line_chart({"t": [("2026-10-01", 0.5), ("2026-10-02", 2.5)]})
+        self.assertIn(">2.5<", svg)

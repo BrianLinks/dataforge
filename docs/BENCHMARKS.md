@@ -46,3 +46,13 @@ versus 2.41 s uninterrupted), and the final file is byte-identical to the uninte
 Resume is **not free**: it replays the already-processed prefix through the steps to rebuild
 stateful steps such as `dedupe`, then truncates the partial file to the checkpoint. What it saves
 is output I/O and the risk of a half-written result, not the CPU time of the replayed prefix.
+
+## End-to-end run
+
+Command: `PYTHONPATH=src python benchmarks/bench_engine.py 100000`
+
+A full `run` on 100,000 seeded rows with every check family active (completeness, uniqueness,
+validity, numeric and categorical drift, freshness, a custom rule), SQLite writes and report
+files: **1.58 s, ~63,000 rows/s, 18 metrics** (development sandbox, 2026-10-19). A profile of
+the run shows cost spread across row typing and the individual checks with no single dominant
+hotspot, so further gains would need structural changes rather than tuning.

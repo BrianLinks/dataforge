@@ -34,6 +34,8 @@ def line_chart(series: dict[str, Sequence[tuple[str, float]]], *, width: int = 4
     top_value = y_max if y_max is not None else nice_max(max(v for _, v in all_points))
     if percent:
         top_value = 1.0
+    elif all(float(v).is_integer() for _, v in all_points):
+        top_value = max(4.0, top_value)  # counts get whole-number ticks (0,1,2,3,4 ...)
     pw, ph = width - left - right, height - top - bottom
 
     def sx(x: str) -> float:
@@ -51,7 +53,10 @@ def line_chart(series: dict[str, Sequence[tuple[str, float]]], *, width: int = 4
         parts.append(f'<text x="{left - 5}" y="{_f(y + 3.5)}" text-anchor="end" class="tick">{text}</text>')
     picks = sorted({0, len(xs) // 2, len(xs) - 1})
     for idx in picks:
-        parts.append(f'<text x="{_f(sx(xs[idx]))}" y="{height - 6}" text-anchor="middle" class="tick">'
+        # Anchor the end labels inward so they are never clipped by the viewBox edge.
+        anchor = "start" if idx == 0 and len(xs) > 1 else "end" if idx == len(xs) - 1 and len(xs) > 1 else "middle"
+        x = sx(xs[idx]) + (-4 if anchor == "start" else 4 if anchor == "end" else 0)
+        parts.append(f'<text x="{_f(x)}" y="{height - 6}" text-anchor="{anchor}" class="tick">'
                      f"{escape(xs[idx][5:])}</text>")
     for n, (name, pts) in enumerate(series.items()):
         if not pts:
