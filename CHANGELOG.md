@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- Notification hooks (JSONL file or local command) for opened/resolved issues and failed runs.
 - `watch` and `export` commands.
 - Pipeline benchmark; expression steps now type only referenced fields (~2.8x faster).
 

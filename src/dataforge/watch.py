@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dataforge.config import DatasetConfig, ProjectConfig
 from dataforge.engine import RunOutcome, run_dataset
+from dataforge.notify import Notifier
 from dataforge.store import Store
 
 Signature = tuple[int, int] | None
@@ -43,6 +44,7 @@ def watch(project: ProjectConfig, store: Store, interval: float = 5.0, cycles: i
           on_event: Callable[[WatchEvent], None] | None = None,
           run_first: bool = True) -> list[WatchEvent]:
     """Poll for ``cycles`` iterations (forever when ``None``). Returns every event produced."""
+    notifier = Notifier(project.notifications, cwd=project.base_dir)
     last: dict[str, tuple[Signature, ...]] = {}
     events: list[WatchEvent] = []
     cycle = 0
@@ -56,7 +58,7 @@ def watch(project: ProjectConfig, store: Store, interval: float = 5.0, cycles: i
                 continue
             if previous == sig:
                 continue
-            outcome = run_dataset(cfg, store, clock(), project.output_dir)
+            outcome = run_dataset(cfg, store, clock(), project.output_dir, notifier=notifier)
             event = WatchEvent(cycle, cfg.name, outcome)
             events.append(event)
             if on_event:

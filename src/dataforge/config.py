@@ -8,9 +8,10 @@ from typing import Any
 
 from dataforge.errors import ConfigError
 from dataforge.ingest import safe_path
+from dataforge.notify import parse_notifications
 from dataforge.schema import Schema
 
-_PROJECT_KEYS = {"database", "output_dir", "datasets"}
+_PROJECT_KEYS = {"database", "output_dir", "datasets", "notifications"}
 _DATASET_KEYS = {
     "name", "path", "format", "delimiter", "schema", "freshness", "distribution",
     "completeness", "validity", "rules", "rules_max_failure_rate", "chunk_size", "references",
@@ -50,6 +51,7 @@ class ProjectConfig:
     database: Path
     output_dir: Path
     datasets: tuple[DatasetConfig, ...]
+    notifications: tuple[Any, ...] = ()
 
     def dataset(self, name: str) -> DatasetConfig:
         for d in self.datasets:
@@ -88,6 +90,7 @@ def parse_project(raw: Any, base: Path) -> ProjectConfig:
         database=safe_path(base, raw.get("database", ".dataforge/dataforge.db")),
         output_dir=safe_path(base, raw.get("output_dir", "out")),
         datasets=datasets,
+        notifications=parse_notifications(raw.get("notifications", []), base),
     )
 
 

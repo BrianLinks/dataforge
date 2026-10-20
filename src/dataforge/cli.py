@@ -21,6 +21,7 @@ from dataforge.profile import infer_schema, profile_source
 from dataforge.report import export_json, export_metrics_csv, render_dashboard
 from dataforge.schema import Schema, diff_schemas
 from dataforge.scoring import known_metric_ids, metric_trend, run_history, sparkline
+from dataforge.notify import Notifier
 from dataforge.store import Store
 from dataforge.watch import WatchEvent, watch
 
@@ -63,9 +64,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     now = _now(args.now)
     targets = [project.dataset(args.dataset)] if args.dataset else list(project.datasets)
     worst = 0
+    notifier = Notifier(project.notifications, cwd=project.base_dir)
     with Store(project.database) as store:
         for ds in targets:
-            out = run_dataset(ds, store, now, project.output_dir, force=args.force)
+            out = run_dataset(ds, store, now, project.output_dir, force=args.force, notifier=notifier)
+            for problem in out.notification_errors:
+                print(f"  warning: notification failed: {problem}", file=sys.stderr)
             if out.status == "skipped":
                 print(f"{ds.name}: unchanged input, run {out.run_id} already recorded (use --force to rerun)")
                 continue

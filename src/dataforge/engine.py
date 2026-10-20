@@ -18,6 +18,7 @@ from dataforge.errors import DataForgeError
 from dataforge.fsutil import atomic_write_text
 from dataforge.ingest import Quarantined, chunked, file_sha256, open_source
 from dataforge.issues import SyncSummary, sync_issues
+from dataforge.notify import Event, Notifier
 from dataforge.scoring.scores import RUN_COLUMN
 from dataforge.store import RunRecord, Store, make_run_id, stable_hash
 
@@ -35,6 +36,7 @@ class RunOutcome:
     issues: SyncSummary | None = None
     report_dir: Path | None = None
     error: str = ""
+    notification_errors: list[str] = field(default_factory=list)
 
     @property
     def unhealthy(self) -> list[MetricResult]:
@@ -70,7 +72,8 @@ def build_checks(cfg: DatasetConfig, store: Store, now: datetime) -> list[Check]
 
 
 def run_dataset(cfg: DatasetConfig, store: Store, now: datetime, output_dir: Path,
-                force: bool = False, auto_resolve: bool = True) -> RunOutcome:
+                force: bool = False, auto_resolve: bool = True,
+                notifier: Notifier | None = None) -> RunOutcome:
     started = iso(now)
     input_hash = file_sha256(cfg.path) if cfg.path.is_file() else "missing"
     config_hash = stable_hash({**cfg.fingerprint(), "reference_hashes": [
@@ -89,12 +92,26 @@ def run_dataset(cfg: DatasetConfig, store: Store, now: datetime, output_dir: Pat
                                RUN_COLUMN, 1, 1, False, None, f"run failed: {exc}")]
         store.record_run(replace(base, status="failed", error=str(exc)), [])
         summary = sync_issues(store, cfg.name, run_id, failed, started, auto_resolve)
-        return RunOutcome(run_id, cfg.name, "failed", metrics=failed, issues=summary, error=str(exc))
+        outcome = RunOutcome(run_id, cfg.name, "failed", metrics=failed, issues=summary, error=str(exc))
+        _notify(notifier, outcome, started, [Event("run_failed", cfg.name, run_id, started, {"error": str(exc)})])
+        return outcome
     store.record_run(replace(base, rows_total=rows, rows_quarantined=quarantined), metrics, new_profiles)
     summary = sync_issues(store, cfg.name, run_id, metrics, started, auto_resolve)
     outcome = RunOutcome(run_id, cfg.name, "success", rows, quarantined, metrics, summary)
     outcome.report_dir = write_reports(outcome, errors, output_dir / cfg.name, started)
+    by_id = {m.metric_id: m for m in metrics}
+    events = [Event("issue_opened", cfg.name, run_id, started,
+                    {"metric_id": mid, "family": by_id[mid].family, "detail": by_id[mid].detail})
+              for mid in summary.opened_metrics if mid in by_id]
+    events += [Event("issue_resolved", cfg.name, run_id, started, {"metric_id": mid})
+               for mid in summary.resolved_metrics]
+    _notify(notifier, outcome, started, events)
     return outcome
+
+
+def _notify(notifier: Notifier | None, outcome: RunOutcome, started: str, events: list[Event]) -> None:
+    if notifier and events:
+        outcome.notification_errors = notifier.emit(events)
 
 
 def _execute(cfg: DatasetConfig, store: Store, now: datetime):  # type: ignore[no-untyped-def]

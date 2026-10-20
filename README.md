@@ -70,6 +70,22 @@ python -m dataforge export demo/dataforge.json                  # full JSON: sum
 `watch` uses file size and modification time as a cheap change signal; the content-hash run id
 still prevents a duplicate run when a file is touched but unchanged.
 
+## Notifications
+
+Add a top-level `notifications` list to the project config to be told about new problems:
+
+```json
+"notifications": [
+  {"file": "out/events.jsonl"},
+  {"on": ["issue_opened", "run_failed"], "command": ["python", "scripts/alert.py"]}
+]
+```
+
+Events are `issue_opened`, `issue_resolved` and `run_failed`. A file sink appends one JSON object
+per line; a command sink receives the same JSON on stdin. Commands are an argv list run **without
+a shell**, with a 10 s timeout. A failing hook prints a warning and never fails the run. Skipped
+(unchanged-input) runs emit nothing, so a repeated `run` does not re-alert.
+
 ## Comparing datasets
 
 ```bash

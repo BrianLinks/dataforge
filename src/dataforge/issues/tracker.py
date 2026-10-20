@@ -21,12 +21,16 @@ class SyncSummary:
     opened: int
     refreshed: int
     auto_resolved: int
+    opened_metrics: tuple[str, ...] = ()
+    resolved_metrics: tuple[str, ...] = ()
 
 
 def sync_issues(store: Store, dataset: str, run_id: str, metrics: list[MetricResult],
                 now: str, auto_resolve: bool = True) -> SyncSummary:
     """Reconcile a run's metrics with the issue table. Safe to call repeatedly."""
     opened = refreshed = resolved = 0
+    opened_ids: list[str] = []
+    resolved_ids: list[str] = []
     with store.conn:
         for m in metrics:
             row = store.conn.execute(
@@ -39,6 +43,7 @@ def sync_issues(store: Store, dataset: str, run_id: str, metrics: list[MetricRes
                         " last_seen_run) VALUES (?,?,?,?,?,?,?)",
                         (dataset, m.metric_id, m.family, _title(m), run_id, now, run_id))
                     opened += 1
+                    opened_ids.append(m.metric_id)
                 elif row["last_seen_run"] != run_id:
                     store.conn.execute("UPDATE issues SET last_seen_run=? WHERE id=?", (run_id, row["id"]))
                     refreshed += 1
@@ -47,7 +52,8 @@ def sync_issues(store: Store, dataset: str, run_id: str, metrics: list[MetricRes
                     "UPDATE issues SET status='resolved', resolved_at=?, resolved_by=?, last_seen_run=?"
                     " WHERE id=?", (now, SYSTEM_USER, run_id, row["id"]))
                 resolved += 1
-    return SyncSummary(opened, refreshed, resolved)
+                resolved_ids.append(m.metric_id)
+    return SyncSummary(opened, refreshed, resolved, tuple(opened_ids), tuple(resolved_ids))
 
 
 def _title(m: MetricResult) -> str:
