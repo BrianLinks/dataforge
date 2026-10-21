@@ -53,6 +53,8 @@ class Token:
 
 
 def tokenize(src: str) -> list[Token]:
+    if not isinstance(src, str):
+        raise RuleSyntaxError(f"a rule must be a string, got {type(src).__name__}")
     if len(src) > MAX_SOURCE_LEN:
         raise RuleSyntaxError(f"rule is longer than {MAX_SOURCE_LEN} characters")
     tokens: list[Token] = []
@@ -289,12 +291,21 @@ def _eval(node: Any, row: dict[str, Any]) -> Any:
     if isinstance(node, Unary):
         if node.op == "not":
             return not _truthy(_eval(node.operand, row))
-        return -_need(_eval(node.operand, row))
+        operand = _need(_eval(node.operand, row))
+        try:
+            return -operand
+        except TypeError as exc:
+            raise RuleEvalError(f"cannot negate {type(operand).__name__}") from exc
     if isinstance(node, Binary):
         return _eval_binary(node, row)
     if isinstance(node, Call):
-        min_a, max_a, fn = FUNCTIONS[node.name]
-        return fn(*[_eval(a, row) for a in node.args])
+        _, _, fn = FUNCTIONS[node.name]
+        args = [_eval(a, row) for a in node.args]
+        try:
+            return fn(*args)
+        except (TypeError, ValueError, AttributeError, OverflowError) as exc:
+            # e.g. len(5), lower(3), date('not a date'): a data problem, not a crash
+            raise RuleEvalError(f"{node.name}() cannot be applied to {[type(a).__name__ for a in args]}: {exc}") from exc
     raise RuleEvalError(f"unsupported node {node!r}")  # pragma: no cover
 
 
@@ -343,6 +354,8 @@ def _eval_binary(node: Binary, row: dict[str, Any]) -> Any:
             return left % right
     except ZeroDivisionError as exc:
         raise RuleEvalError("division by zero") from exc
+    except (OverflowError, ValueError) as exc:
+        raise RuleEvalError(f"cannot apply {op!r}: {exc}") from exc
     except TypeError as exc:
         raise RuleEvalError(f"cannot apply {op!r} to {type(left).__name__} and {type(right).__name__}") from exc
     raise RuleEvalError(f"unknown operator {op!r}")  # pragma: no cover

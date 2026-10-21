@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.errors import ConfigError
-from dataforge.ingest import safe_path
+from dataforge.ingest import FORMATS, safe_path
 from dataforge.notify import parse_notifications
 from dataforge.schema import Schema
 
@@ -85,6 +85,9 @@ def parse_project(raw: Any, base: Path) -> ProjectConfig:
     dupes = sorted({n for n in names if names.count(n) > 1})
     if dupes:
         raise ConfigError(f"config.datasets: duplicate names {dupes}")
+    for key, default in (("database", ".dataforge/dataforge.db"), ("output_dir", "out")):
+        if not isinstance(raw.get(key, default), str) or not raw.get(key, default):
+            raise ConfigError(f"config.{key}: expected a path string")
     return ProjectConfig(
         base_dir=base,
         database=safe_path(base, raw.get("database", ".dataforge/dataforge.db")),
@@ -110,6 +113,11 @@ def _parse_dataset(i: int, raw: Any, base: Path) -> DatasetConfig:
     for req in ("name", "path", "schema"):
         if not isinstance(raw.get(req), str) or not raw[req]:
             raise ConfigError(f"{where}.{req}: required string")
+    fmt, delim = raw.get("format"), raw.get("delimiter")
+    if fmt is not None and fmt not in FORMATS:
+        raise ConfigError(f"{where}.format: choose from {list(FORMATS)}")
+    if delim is not None and (not isinstance(delim, str) or len(delim) != 1):
+        raise ConfigError(f"{where}.delimiter: expected a single character")
     schema_path = safe_path(base, raw["schema"])
     try:
         schema = Schema.from_json(schema_path.read_text(encoding="utf-8"))
@@ -167,6 +175,8 @@ def _parse_references(where: str, raw: Any, schema: Schema, base: Path) -> tuple
                 raise ConfigError(f"{at}.{req}: required string")
         if ref["column"] not in schema.field_names:
             raise ConfigError(f"{at}.column: unknown field {ref['column']!r}")
+        if ref.get("format") is not None and ref["format"] not in FORMATS:
+            raise ConfigError(f"{at}.format: choose from {list(FORMATS)}")
         out.append({
             "column": ref["column"], "path": safe_path(base, ref["path"]), "key": ref["key"],
             "format": ref.get("format"),

@@ -55,6 +55,18 @@ class DslTests(unittest.TestCase):
         with self.assertRaisesRegex(RuleEvalError, "unknown field"):
             ev("ghost == 1")
 
+    def test_function_and_unary_type_errors_are_rule_errors(self):
+        for src, row in [("len(a) > 1", {"a": 5}), ("lower(a) == 'x'", {"a": 3}), ("upper(a) == 'x'", {"a": 1.5}),
+                         ("-a == 1", {"a": "text"}), ("date(a) > date('2020-01-01')", {"a": "not a date"}),
+                         ("contains(a, 'x')", {"a": 12}), ("startswith(a, 1)", {"a": "s"}),
+                         ("round(a) == 1", {"a": "s"}), ("days_between(a, a) > 0", {"a": 5})]:
+            with self.subTest(src=src), self.assertRaises(RuleEvalError):
+                ev(src, **row)
+
+    def test_overflow_is_a_rule_error(self):
+        with self.assertRaisesRegex(RuleEvalError, "cannot apply"):
+            ev("a / 1 > 0", a=10 ** 400)  # int/int too large for a float raises OverflowError in Python
+
     def test_syntax_errors(self):
         for bad in ["a >", "(a", "a b", "1 +", "foo(1)", "len()", "len(1, 2)", "a @ b", "", "and"]:
             with self.subTest(bad=bad), self.assertRaises(RuleSyntaxError):

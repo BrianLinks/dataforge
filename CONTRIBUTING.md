@@ -32,6 +32,19 @@ CI runs the same commands on Python 3.10-3.12.
 - Performance claims need a number from `benchmarks/` with the date and caveats in
   `docs/BENCHMARKS.md`. Never report a figure taken under `tracemalloc` as throughput.
 
+## Fuzzing
+
+`tests/test_fuzz.py` feeds mutated configs, schemas, pipelines, rules and hostile data files to
+every parser and through the engine; the only acceptable outcomes are success or a clean
+`DataForgeError`. It runs a small campaign by default. For a longer one:
+
+```bash
+FUZZ_SEED_OFFSET=100 FUZZ_SCALE=4 make test     # different seeds, 4x iterations
+```
+
+When it finds a crash, fix the cause at its source, add a targeted regression test, and keep the
+fuzz test as is.
+
 ## Commits
 
 Small, real steps with conventional prefixes (`feat`, `fix`, `perf`, `test`, `docs`, `refactor`,

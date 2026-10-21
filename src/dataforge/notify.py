@@ -48,7 +48,8 @@ def parse_notifications(raw: Any, base: Path) -> tuple[Sink, ...]:
         if not isinstance(item, dict) or set(item) - {"on", "file", "command"}:
             raise ConfigError(f"{where}: allowed keys are on, file, command")
         on = item.get("on", list(EVENT_TYPES))
-        if not isinstance(on, list) or not on or not set(on) <= set(EVENT_TYPES):
+        if (not isinstance(on, list) or not on or not all(isinstance(x, str) for x in on)
+                or not set(on) <= set(EVENT_TYPES)):
             raise ConfigError(f"{where}.on: choose from {list(EVENT_TYPES)}")
         if ("file" in item) == ("command" in item):
             raise ConfigError(f"{where}: give exactly one of 'file' or 'command'")

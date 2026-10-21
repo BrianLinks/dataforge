@@ -10,7 +10,10 @@ from dataforge.errors import PathSecurityError
 def safe_path(base: str | Path, candidate: str | Path) -> Path:
     """Resolve ``candidate`` under ``base``; reject escapes via ``..`` or symlinks."""
     root = Path(base).resolve()
-    target = (root / candidate).resolve()
+    try:
+        target = (root / candidate).resolve()
+    except (ValueError, TypeError, OSError) as exc:  # e.g. embedded NUL, non-path object
+        raise PathSecurityError(f"invalid path {str(candidate)[:60]!r}: {exc}") from exc
     if target != root and root not in target.parents:
         raise PathSecurityError(f"path {str(candidate)!r} escapes base directory {str(root)!r}")
     return target

@@ -262,12 +262,15 @@ REGISTRY: dict[str, _Def] = {
 
 
 def build_step(spec: Any) -> Step:
-    if not isinstance(spec, dict) or "op" not in spec:
-        raise PipelineError("each step must be an object with an 'op'")
+    if not isinstance(spec, dict) or not isinstance(spec.get("op"), str):
+        raise PipelineError("each step must be an object with an 'op' string")
     definition = REGISTRY.get(spec["op"])
     if definition is None:
         raise PipelineError(f"unknown step {spec['op']!r}; known: {sorted(REGISTRY)}")
     _check_keys(spec, definition.required, definition.optional)
+    for key in ("column", "expr", "type", "on_error"):
+        if key in spec and not isinstance(spec[key], str):
+            raise PipelineError(f"step {spec['op']!r}.{key}: expected a string")
     for key in ("columns", "keys"):
         if key in spec and (not isinstance(spec[key], list) or not all(isinstance(c, str) for c in spec[key])):
             raise PipelineError(f"step {spec['op']!r}.{key}: expected a list of strings")

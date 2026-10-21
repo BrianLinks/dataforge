@@ -81,6 +81,18 @@ class RunTests(EngineBase):
         self.assertEqual(len([i for i in list_issues(self.store) if i["status"] == "open"]),
                          len(first.unhealthy))  # no duplicate issues after a forced re-run
 
+    def test_force_always_records_a_run_even_at_the_same_instant(self):
+        proj, cfg = self.project(invalid_rate=0.1, seed=12)
+        a = run_dataset(cfg, self.store, NOW, proj.output_dir, force=True)
+        b = run_dataset(cfg, self.store, NOW, proj.output_dir, force=True)
+        c = run_dataset(cfg, self.store, NOW, proj.output_dir, force=True)
+        self.assertEqual([a.status, b.status, c.status], ["success"] * 3)
+        self.assertEqual(len({a.run_id, b.run_id, c.run_id}), 3)
+        self.assertEqual(len(self.store.runs()), 3)
+        again = run_dataset(cfg, self.store, NOW, proj.output_dir)  # plain rerun is still a no-op
+        self.assertEqual(again.status, "success")  # first non-forced run of this input is new...
+        self.assertEqual(run_dataset(cfg, self.store, NOW, proj.output_dir).status, "skipped")
+
     def test_reports_are_deterministic(self):
         proj, cfg = self.project(invalid_rate=0.1, seed=8)
         out1 = run_dataset(cfg, self.store, NOW, proj.output_dir)

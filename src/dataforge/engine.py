@@ -79,6 +79,11 @@ def run_dataset(cfg: DatasetConfig, store: Store, now: datetime, output_dir: Pat
     config_hash = stable_hash({**cfg.fingerprint(), "reference_hashes": [
         file_sha256(r["path"]) if Path(r["path"]).is_file() else "missing" for r in cfg.references]})
     run_id = make_run_id(cfg.name, input_hash, config_hash, salt=started if force else "")
+    if force:
+        attempt = 1
+        while store.run_exists(run_id):  # --force must always record a run, even within one second
+            attempt += 1
+            run_id = make_run_id(cfg.name, input_hash, config_hash, salt=f"{started}#{attempt}")
     if store.run_exists(run_id):
         prior = store.get_run(run_id) or {}
         return RunOutcome(run_id, cfg.name, "skipped", prior.get("rows_total", 0),

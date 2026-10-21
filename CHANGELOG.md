@@ -17,6 +17,11 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- Hostile input found by new fuzz tests: wrong-typed values in schemas (`pattern`, `enum`),
+  pipelines (`op`, `expr`), notifications (`on`) and config (`database`, `format`, `delimiter`)
+  now give clear errors instead of `TypeError`; null bytes in paths are rejected; rule functions
+  and unary minus applied to the wrong type are rule errors instead of crashes.
+- `run --force` always records a new run, even for identical input at the same instant.
 - Constant-valued baselines now detect drift to a new value.
 - Dashboard charts use whole-number ticks for counts and no longer clip the last date label.
 - The CLI exits cleanly when its output pipe is closed early.

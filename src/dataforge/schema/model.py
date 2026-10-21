@@ -151,6 +151,8 @@ def _parse_field(index: int, raw: Any) -> Field:
         raise SchemaError(f"{where}.type: {ftype!r} not in {list(FIELD_TYPES)}")
     pattern = raw.get("pattern")
     if pattern is not None:
+        if not isinstance(pattern, str):
+            raise SchemaError(f"{where}.pattern: must be a string")
         if ftype != "string":
             raise SchemaError(f"{where}.pattern: only valid on string fields")
         try:
@@ -171,6 +173,8 @@ def _parse_field(index: int, raw: Any) -> Field:
     enum = raw.get("enum")
     if enum is not None and (not isinstance(enum, list) or not enum):
         raise SchemaError(f"{where}.enum: must be a non-empty list")
+    if enum is not None and not all(isinstance(v, (str, int, float, bool)) for v in enum):
+        raise SchemaError(f"{where}.enum: values must be strings, numbers or booleans")
     return Field(
         name=name,
         type=ftype,
