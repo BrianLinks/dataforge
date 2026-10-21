@@ -11,6 +11,9 @@
 - `watch` and `export` commands.
 - Notification hooks (JSONL file or local command) for opened/resolved issues and failed runs.
 - Configuration reference, contributing guide and `py.typed` marker.
+- `make check` / `scripts/release_check.py`: one-command release gate (tests, lint, types, coverage,
+  version consistency, packaging, CLI smoke test, doc links) that reports skipped tools honestly.
+- Seeded fuzz tests for parsers, rule evaluation, the engine and the pipeline runner.
 
 ### Changed
 - Core checks are ~1.8x faster (table-driven coercion, precompiled constraints); pipeline
