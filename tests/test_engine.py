@@ -61,9 +61,9 @@ class RunTests(EngineBase):
         self.assertGreater(out.issues.opened, 0)
         findings = "\n".join(explain(out))
         self.assertIn("duplicate", findings)
-        report = json.loads((out.report_dir / "quality_report.json").read_text())
+        report = json.loads((out.report_dir / "quality_report.json").read_text(encoding="utf-8"))
         self.assertEqual(report["summary"]["unhealthy"], len(report["findings"]))
-        rows = (out.report_dir / "row_errors.csv").read_text().splitlines()
+        rows = (out.report_dir / "row_errors.csv").read_text(encoding="utf-8").splitlines()
         self.assertGreater(len(rows), 5)
         self.assertEqual(rows[0], "row,column,code,message,value,metric_id")
 
@@ -130,7 +130,7 @@ class RunTests(EngineBase):
         out = run_dataset(cfg, self.store, NOW, proj.output_dir)
         self.assertGreater(out.rows_quarantined, 20)
         self.assertEqual(out.rows_total + out.rows_quarantined, 600)
-        self.assertIn("quarantined", (out.report_dir / "row_errors.csv").read_text())
+        self.assertIn("quarantined", (out.report_dir / "row_errors.csv").read_text(encoding="utf-8"))
 
     def test_missing_file_records_failed_run_and_opens_issue(self):
         proj, cfg = self.project()
@@ -144,8 +144,8 @@ class RunTests(EngineBase):
 
     def test_schema_drift_in_source_columns(self):
         proj, cfg = self.project(null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0)
-        text = cfg.path.read_text().replace("status", "state", 1)
-        cfg.path.write_text(text)
+        text = cfg.path.read_text(encoding="utf-8").replace("status", "state", 1)
+        cfg.path.write_text(text, encoding="utf-8")
         out = run_dataset(cfg, self.store, NOW, proj.output_dir)
         conformance = [m for m in out.metrics if m.column == "schema"][0]
         self.assertFalse(conformance.healthy)
@@ -170,7 +170,7 @@ class RunTests(EngineBase):
 class ConfigTests(EngineBase):
     def raw(self, **overrides):
         write_project(self.dir, GenSpec(rows=5))
-        cfg = json.loads((self.dir / "dataforge.json").read_text())
+        cfg = json.loads((self.dir / "dataforge.json").read_text(encoding="utf-8"))
         cfg["datasets"][0].update(overrides)
         return cfg
 
@@ -206,7 +206,7 @@ class ConfigTests(EngineBase):
         with self.assertRaisesRegex(ConfigError, "not found"):
             load_project(self.dir / "absent.json")
         bad = self.dir / "bad.json"
-        bad.write_text("{")
+        bad.write_text("{", encoding="utf-8")
         with self.assertRaisesRegex(ConfigError, "invalid JSON"):
             load_project(bad)
 

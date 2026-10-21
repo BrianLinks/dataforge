@@ -90,7 +90,7 @@ class StepTests(Base):
         with self.assertRaisesRegex(PipelineError, "not found"):
             load_pipeline(self.dir / "none.json")
         p = self.dir / "bad.json"
-        p.write_text("{")
+        p.write_text("{", encoding="utf-8")
         with self.assertRaisesRegex(PipelineError, "invalid JSON"):
             load_pipeline(p)
 
@@ -124,7 +124,7 @@ class RunTests(Base):
         again = run_pipeline(spec(*self.PIPE), src, out, chunk_size=64)
         self.assertEqual((again.status, again.rows_out), ("skipped", first.rows_out))
         self.assertEqual(out.read_bytes(), before)
-        src.write_text(src.read_text() + "999,Zed,500,x\n")
+        src.write_text(src.read_text(encoding="utf-8") + "999,Zed,500,x\n")
         self.assertEqual(run_pipeline(spec(*self.PIPE), src, out, chunk_size=64).status, "written")
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()),
                          ["in.csv", "out.csv", "out.csv.manifest.json"])
@@ -186,7 +186,7 @@ class RunTests(Base):
         src, out = self.csv_in(self.ROWS[:5]), self.dir / "o.csv"
         res = run_pipeline(spec({"op": "filter", "expr": "amount > 1000000"}), src, out)
         self.assertEqual(res.rows_out, 0)
-        self.assertEqual(out.read_text().strip(), "id,name,amount,city")
+        self.assertEqual(out.read_text(encoding="utf-8").strip(), "id,name,amount,city")
 
     def test_quarantined_rows_are_counted_and_skipped(self):
         src = self.csv_in(["1,a,5,c", "2,b", "3,c,7,d"])
@@ -198,7 +198,7 @@ class RunTests(Base):
         src.write_text("\n".join(json.dumps({"id": i, "v": i % 3}) for i in range(10)) + "\n")
         out = self.dir / "o.jsonl"
         res = run_pipeline(spec({"op": "filter", "expr": "v == 0"}, {"op": "derive", "column": "w", "expr": "id + 1"}), src, out, chunk_size=3)
-        got = [json.loads(line) for line in out.read_text().splitlines()]
+        got = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([g["id"] for g in got], [0, 3, 6, 9])
         self.assertEqual(got[1]["w"], 4)
         self.assertEqual(res.rows_out, 4)

@@ -10,6 +10,7 @@ Exit status: 0 if nothing failed (and, with --strict, nothing was skipped), othe
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -25,8 +26,9 @@ Result = tuple[str, str]  # (status, detail)
 
 
 def run(cmd: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
-    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONPATH": str(SRC), "HOME": str(Path.home())}
-    return subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, env=env, **kw)  # type: ignore[call-overload]
+    env = {**os.environ, "PYTHONPATH": str(SRC), "PYTHONUTF8": "1"}  # keep SYSTEMROOT etc. on Windows
+    return subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
+                          capture_output=True, env=env, **kw)  # type: ignore[call-overload]
 
 
 def have_module(name: str) -> bool:
@@ -66,14 +68,14 @@ def check_coverage() -> Result:
 
 
 def check_version() -> Result:
-    pyproject = (ROOT / "pyproject.toml").read_text()
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     declared = re.search(r'^version = "([^"]+)"', pyproject, re.M)
-    init = re.search(r'__version__ = "([^"]+)"', (SRC / "dataforge" / "__init__.py").read_text())
+    init = re.search(r'__version__ = "([^"]+)"', (SRC / "dataforge" / "__init__.py").read_text(encoding="utf-8"))
     if not declared or not init:
         return FAIL, "could not read a version from pyproject.toml or __init__.py"
     if declared.group(1) != init.group(1):
         return FAIL, f"pyproject says {declared.group(1)}, package says {init.group(1)}"
-    if f"[{declared.group(1)}]" not in (ROOT / "CHANGELOG.md").read_text():
+    if f"[{declared.group(1)}]" not in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"):
         return FAIL, f"CHANGELOG.md has no [{declared.group(1)}] section"
     return PASS, f"version {declared.group(1)} consistent across pyproject, package and changelog"
 
@@ -95,7 +97,7 @@ def check_package() -> Result:
         if not (target / "dataforge" / "py.typed").exists():
             return FAIL, "py.typed missing from the built package"
         out = subprocess.run([sys.executable, "-m", "dataforge", "--version"], cwd=tmp, text=True,
-                             capture_output=True, env={"PYTHONPATH": str(target), "PATH": "/usr/bin:/bin"})
+                             capture_output=True, env={**os.environ, "PYTHONPATH": str(target)})
         if out.returncode != 0:
             return FAIL, f"installed package does not start: {out.stderr.strip()[-200:]}"
         return PASS, f"{len(built)} modules packaged; installed copy reports {out.stdout.strip()}"
@@ -117,7 +119,7 @@ def check_smoke() -> Result:
             p = run([sys.executable, "-m", "dataforge", *args])
             if p.returncode != 0:
                 return FAIL, f"`dataforge {' '.join(a for a in args[:1])}` exited {p.returncode}: {p.stderr.strip()[-200:]}"
-        dash = (demo / "out" / "dashboard.html").read_text()
+        dash = (demo / "out" / "dashboard.html").read_text(encoding="utf-8")
         if "<script" in dash or re.search(r"(?:src|href)=[\"']https?:", dash):
             return FAIL, "dashboard is not self-contained"
         return PASS, f"{len(steps)} README commands ran; dashboard is self-contained"
@@ -126,7 +128,7 @@ def check_smoke() -> Result:
 def check_links() -> Result:
     broken = []
     for doc in [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *sorted((ROOT / "docs").glob("*.md"))]:
-        for target in re.findall(r"\]\(([^)#\s]+)\)", doc.read_text()):
+        for target in re.findall(r"\]\(([^)#\s]+)\)", doc.read_text(encoding="utf-8")):
             if "://" in target or target.startswith("mailto:"):
                 continue
             if not (doc.parent / target).exists():

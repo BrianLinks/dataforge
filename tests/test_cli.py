@@ -54,7 +54,7 @@ class CliTests(unittest.TestCase):
         dash = self.dir / "dash.html"
         code, out, _ = cli("report", self.cfg, "--out", str(dash), "--now", NOW)
         self.assertEqual(code, 0)
-        self.assertIn("ella", dash.read_text())
+        self.assertIn("ella", dash.read_text(encoding="utf-8"))
 
     def test_run_single_dataset_and_unknown(self):
         self.init()
@@ -80,11 +80,11 @@ class CliTests(unittest.TestCase):
     def test_diff_schema_exit_codes(self):
         a, b = self.dir / "a.json", self.dir / "b.json"
         base = {"name": "t", "fields": [{"name": "x", "type": "integer"}]}
-        a.write_text(json.dumps(base))
-        b.write_text(json.dumps(base))
+        a.write_text(json.dumps(base), encoding="utf-8")
+        b.write_text(json.dumps(base), encoding="utf-8")
         code, out, _ = cli("diff-schema", str(a), str(b))
         self.assertEqual((code, "identical" in out), (0, True))
-        b.write_text(json.dumps({"name": "t", "fields": [{"name": "x", "type": "string"}]}))
+        b.write_text(json.dumps({"name": "t", "fields": [{"name": "x", "type": "string"}]}), encoding="utf-8")
         code, out, _ = cli("diff-schema", str(a), str(b))
         self.assertEqual((code, "BREAKING" in out), (1, True))
 
@@ -92,7 +92,7 @@ class CliTests(unittest.TestCase):
         src = self.dir / "in.csv"
         src.write_text("id,name\n1, A \n2,B\n")
         pipe = self.dir / "p.json"
-        pipe.write_text(json.dumps({"steps": [{"op": "trim"}, {"op": "lower", "columns": ["name"]}]}))
+        pipe.write_text(json.dumps({"steps": [{"op": "trim"}, {"op": "lower", "columns": ["name"]}]}), encoding="utf-8")
         code, out, _ = cli("transform", "--input", str(src), "--pipeline", str(pipe), "--dry-run")
         self.assertEqual(code, 0)
         self.assertIn("would be written", out)
@@ -100,7 +100,7 @@ class CliTests(unittest.TestCase):
         dst = self.dir / "out.csv"
         code, out, _ = cli("transform", "--input", str(src), "--pipeline", str(pipe), "--output", str(dst))
         self.assertEqual(code, 0)
-        self.assertEqual(dst.read_text().splitlines(), ["id,name", "1,a", "2,b"])
+        self.assertEqual(dst.read_text(encoding="utf-8").splitlines(), ["id,name", "1,a", "2,b"])
 
     def test_version(self):
         code, out, _ = cli("--version")
@@ -135,7 +135,7 @@ class ProfileCliTests(unittest.TestCase):
         dest = self.dir / "s.json"
         code, out, _ = cli("infer-schema", str(self.src), "--name", "orders", "--out", str(dest), "--bounds")
         self.assertEqual(code, 0)
-        schema = json.loads(dest.read_text())
+        schema = json.loads(dest.read_text(encoding="utf-8"))
         self.assertEqual(schema["name"], "orders")
         self.assertTrue(any(f.get("unique") for f in schema["fields"]))
         code, out, _ = cli("infer-schema", str(self.src))
@@ -171,7 +171,8 @@ class PipeTests(unittest.TestCase):
         from dataforge.gen import GenSpec, write_csv_file
         with tempfile.TemporaryDirectory() as t:
             src = write_csv_file(Path(t) / "o.csv", GenSpec(rows=50))
-            env = {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), "PATH": "/usr/bin:/bin"}
+            import os
+            env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
             proc = subprocess.Popen([sys.executable, "-m", "dataforge", "profile", str(src)],
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
             proc.stdout.readline()

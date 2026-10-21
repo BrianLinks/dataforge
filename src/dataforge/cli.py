@@ -345,7 +345,19 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _tolerate_console_encoding() -> None:
+    """Legacy Windows consoles (cp1252) cannot print sparklines or arrows; substitute, never crash."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _tolerate_console_encoding()
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

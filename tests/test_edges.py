@@ -127,7 +127,7 @@ class AtomicWriteTests(unittest.TestCase):
             p = Path(t) / "sub" / "f.txt"
             atomic_write_text(p, "one")
             atomic_write_text(p, "two")
-            self.assertEqual(p.read_text(), "two")
+            self.assertEqual(p.read_text(encoding="utf-8"), "two")
             self.assertEqual([x.name for x in p.parent.iterdir()], ["f.txt"])
 
     def test_failure_leaves_original_and_no_temp_files(self):
@@ -137,7 +137,7 @@ class AtomicWriteTests(unittest.TestCase):
             with mock.patch("dataforge.fsutil.os.replace", side_effect=OSError("disk full")):
                 with self.assertRaises(OSError):
                     atomic_write_text(p, "new")
-            self.assertEqual(p.read_text(), "original")
+            self.assertEqual(p.read_text(encoding="utf-8"), "original")
             self.assertEqual([x.name for x in Path(t).iterdir()], ["f.txt"])
 
 

@@ -24,9 +24,9 @@ class GateTests(unittest.TestCase):
         (self.root / "docs").mkdir()
 
     def tree(self, pyproject="0.2.0", init="0.2.0", changelog="## [0.2.0] - x\n"):
-        (self.root / "pyproject.toml").write_text(f'[project]\nversion = "{pyproject}"\n')
-        (self.root / "src" / "dataforge" / "__init__.py").write_text(f'__version__ = "{init}"\n')
-        (self.root / "CHANGELOG.md").write_text(changelog)
+        (self.root / "pyproject.toml").write_text(f'[project]\nversion = "{pyproject}"\n', encoding="utf-8")
+        (self.root / "src" / "dataforge" / "__init__.py").write_text(f'__version__ = "{init}"\n', encoding="utf-8")
+        (self.root / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
 
     def patched(self):
         return mock.patch.multiple(self.rc, ROOT=self.root, SRC=self.root / "src")
@@ -48,15 +48,15 @@ class GateTests(unittest.TestCase):
 
     def test_link_check_finds_broken_relative_links_only(self):
         self.tree()
-        (self.root / "docs" / "real.md").write_text("x")
-        (self.root / "README.md").write_text("[ok](docs/real.md) [web](https://example.com) [anchor](#top)")
-        (self.root / "CONTRIBUTING.md").write_text("[bad](docs/missing.md)")
+        (self.root / "docs" / "real.md").write_text("x", encoding="utf-8")
+        (self.root / "README.md").write_text("[ok](docs/real.md) [web](https://example.com) [anchor](#top)", encoding="utf-8")
+        (self.root / "CONTRIBUTING.md").write_text("[bad](docs/missing.md)", encoding="utf-8")
         with self.patched():
             status, detail = self.rc.check_links()
         self.assertEqual(status, "FAIL")
         self.assertIn("docs/missing.md", detail)
         self.assertNotIn("real.md", detail)
-        (self.root / "CONTRIBUTING.md").write_text("fine")
+        (self.root / "CONTRIBUTING.md").write_text("fine", encoding="utf-8")
         with self.patched():
             self.assertEqual(self.rc.check_links()[0], "PASS")
 

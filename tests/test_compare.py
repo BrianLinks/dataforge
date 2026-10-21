@@ -15,7 +15,7 @@ class CompareTests(unittest.TestCase):
 
     def csv(self, name, header, rows):
         p = self.dir / name
-        p.write_text(header + "\n" + "\n".join(rows) + "\n")
+        p.write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
         return str(p)
 
     def test_added_removed_changed_unchanged(self):

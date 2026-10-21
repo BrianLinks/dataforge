@@ -113,10 +113,10 @@ class EngineIntegrationTests(unittest.TestCase):
             self.addCleanup(store.close)
             now = datetime(2026, 10, 17, 9, tzinfo=timezone.utc)
             run_dataset(cfg, store, now, proj.output_dir)
-            text = cfg.path.read_text().splitlines()
+            text = cfg.path.read_text(encoding="utf-8").splitlines()
             shifted = [text[0]] + [ln.rsplit(",", 2)[0].rsplit(",", 1)[0] + ",void," + ",".join(ln.rsplit(",", 2)[1:])
                                    if i % 4 else ln for i, ln in enumerate(text[1:])]
-            cfg.path.write_text("\n".join(shifted) + "\n")
+            cfg.path.write_text("\n".join(shifted) + "\n", encoding="utf-8")
             out = run_dataset(cfg, store, now + timedelta(hours=1), proj.output_dir)
             status = [m for m in out.metrics if m.family == "distribution" and m.column == "status"][0]
             self.assertFalse(status.healthy, status.detail)

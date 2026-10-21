@@ -117,7 +117,7 @@ def run_pipeline(pipeline: Pipeline, source_path: str | Path, out_path: str | Pa
     fingerprint = stable_hash({"input": file_sha256(source_path), "steps": [s.spec for s in pipeline.steps]})
     manifest = out.with_name(out.name + ".manifest.json")
     if out.exists() and manifest.exists():
-        prior = json.loads(manifest.read_text())
+        prior = json.loads(manifest.read_text(encoding="utf-8"))
         if prior.get("fingerprint") == fingerprint:
             return TransformResult("skipped", prior["rows_in"], prior["rows_out"], output=out)
     is_csv = src.format == "csv"
@@ -128,7 +128,7 @@ def run_pipeline(pipeline: Pipeline, source_path: str | Path, out_path: str | Pa
 
     skip = rows_out = offset = 0  # records already persisted by a previous, interrupted run
     if partial.exists() and progress.exists():
-        saved = json.loads(progress.read_text())
+        saved = json.loads(progress.read_text(encoding="utf-8"))
         if saved.get("fingerprint") == fingerprint:
             skip, rows_out, offset = saved["position"], saved["rows_out"], saved["offset"]
     if skip == 0:

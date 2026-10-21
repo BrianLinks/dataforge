@@ -8,7 +8,8 @@ dependencies.
 
 ## Quick start
 
-Requires Python 3.10+.
+Requires Python 3.10+. Works on Linux, macOS and Windows; the examples below use bash, and the
+Windows PowerShell equivalents follow.
 
 ```bash
 git clone <this repo> && cd dataforge
@@ -19,6 +20,17 @@ python -m dataforge validate demo/dataforge.json
 python -m dataforge run demo/dataforge.json  # prints explainable findings, opens issues
 python -m dataforge report demo/dataforge.json   # writes demo/out/dashboard.html
 python -m dataforge issues demo/dataforge.json list
+```
+
+PowerShell (Windows):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1            # if blocked: Set-ExecutionPolicy -Scope Process Bypass
+pip install -e .                           # then `dataforge ...` works without PYTHONPATH
+dataforge init demo --rows 1000
+dataforge run demo\dataforge.json
+dataforge report demo\dataforge.json
 ```
 
 Running `run` again on unchanged input is a no-op (the run id is derived from the input hash

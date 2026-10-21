@@ -119,7 +119,7 @@ class CliTests(Base):
         dest = self.dir / "e.json"
         code, out = self.cli("export", str(self.cfg_path), "--out", str(dest))
         self.assertEqual(code, 0)
-        self.assertIn("summary", json.loads(dest.read_text()))
+        self.assertIn("summary", json.loads(dest.read_text(encoding="utf-8")))
         code, out = self.cli("watch", str(self.cfg_path), "--interval", "0", "--cycles", "2")
         self.assertEqual(code, 0)
         self.assertIn("watching 1 dataset", out)

@@ -7,12 +7,12 @@ import dataforge
 
 class VersionTests(unittest.TestCase):
     def test_package_and_pyproject_versions_agree(self):
-        text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+        text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
         declared = re.search(r'^version = "([^"]+)"', text, re.M).group(1)
         self.assertEqual(dataforge.__version__, declared)
 
     def test_changelog_mentions_current_version(self):
-        text = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text()
+        text = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn(f"[{dataforge.__version__}]", text)
 
 
@@ -26,7 +26,7 @@ class DocsExamplesTests(unittest.TestCase):
     @classmethod
     def blocks(cls):
         import json
-        text = (Path(__file__).resolve().parents[1] / "docs" / "CONFIG.md").read_text()
+        text = (Path(__file__).resolve().parents[1] / "docs" / "CONFIG.md").read_text(encoding="utf-8")
         return [json.loads(b) for b in re.findall(r"```json\n(.*?)```", text, re.S)]
 
     def test_schema_example_parses(self):
@@ -44,5 +44,5 @@ class DocsExamplesTests(unittest.TestCase):
             src.write_text("order_id,email,amount\n1, A@X.COM ,5.5\n1,dup@x.com,6\n2,b@x.com,oops\n3,c@x.com,-1\n")
             res = run_pipeline(parse_pipeline(pipe), src, Path(t) / "out.csv")
             self.assertEqual(res.rows_out, 1)
-            self.assertIn("a@x.com", (Path(t) / "out.csv").read_text())
-            self.assertIn("550", (Path(t) / "out.csv").read_text())
+            self.assertIn("a@x.com", (Path(t) / "out.csv").read_text(encoding="utf-8"))
+            self.assertIn("550", (Path(t) / "out.csv").read_text(encoding="utf-8"))

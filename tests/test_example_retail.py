@@ -72,11 +72,11 @@ class RetailExampleTests(unittest.TestCase):
         runs = self.run_all()
         opened = sum(r.issues.opened for r in runs.values())
         self.assertEqual(opened, len(list_issues(self.store, status="open")))
-        events = [json.loads(x) for x in (self.dir / "out" / "events.jsonl").read_text().splitlines()]
+        events = [json.loads(x) for x in (self.dir / "out" / "events.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len([e for e in events if e["type"] == "issue_opened"]), opened)
         again = self.run_all()
         self.assertEqual({r.status for r in again.values()}, {"skipped"})
-        self.assertEqual(len((self.dir / "out" / "events.jsonl").read_text().splitlines()), len(events))
+        self.assertEqual(len((self.dir / "out" / "events.jsonl").read_text(encoding="utf-8").splitlines()), len(events))
 
     def test_fixing_the_reference_data_resolves_the_orders_issue(self):
         self.run_all()

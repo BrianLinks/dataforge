@@ -65,7 +65,7 @@ class EngineTests(unittest.TestCase):
         (self.dir / "data" / "ids.csv").write_text("id\n" + "\n".join(str(i) for i in range(1, 201)) + "\n")
 
     def config(self, **ref):
-        raw = json.loads((self.dir / "dataforge.json").read_text())
+        raw = json.loads((self.dir / "dataforge.json").read_text(encoding="utf-8"))
         raw["datasets"][0]["references"] = [{"column": "order_id", "path": "data/ids.csv", "key": "id", **ref}]
         return parse_project(raw, self.dir)
 
@@ -86,7 +86,7 @@ class EngineTests(unittest.TestCase):
         self.assertNotEqual(first.run_id, second.run_id)
         ref = [m for m in second.metrics if m.column == "ref:order_id"][0]
         self.assertEqual(ref.failures, 51)
-        self.assertIn("orphan_reference", (second.report_dir / "row_errors.csv").read_text())
+        self.assertIn("orphan_reference", (second.report_dir / "row_errors.csv").read_text(encoding="utf-8"))
 
     def test_missing_reference_file_fails_the_run(self):
         proj = self.config()
@@ -96,7 +96,7 @@ class EngineTests(unittest.TestCase):
 
     def test_validate_catches_broken_reference(self):
         proj = self.config()
-        (self.dir / "data" / "ids.csv").write_text("other\n1\n")
+        (self.dir / "data" / "ids.csv").write_text("other\n1\n", encoding="utf-8")
         with self.assertRaises(IngestError):
             build_checks(proj.datasets[0], self.store, NOW)
 
@@ -105,7 +105,7 @@ class ConfigTests(unittest.TestCase):
     def test_rejections(self):
         with tempfile.TemporaryDirectory() as t:
             write_project(t, GenSpec(rows=5))
-            base = json.loads((Path(t) / "dataforge.json").read_text())
+            base = json.loads((Path(t) / "dataforge.json").read_text(encoding="utf-8"))
             for refs, msg in [("x", "expected a list"), ([1], "allowed keys"),
                               ([{"column": "order_id", "path": "p.csv"}], "key: required"),
                               ([{"column": "nope", "path": "p.csv", "key": "k"}], "unknown field"),

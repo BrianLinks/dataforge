@@ -8,6 +8,18 @@ pip install -e ".[dev]"      # pytest, hypothesis, ruff, mypy, coverage
 make test                    # stdlib unittest; no installs needed
 ```
 
+## Windows
+
+`make` is not installed by default. Use the scripts directly (PowerShell):
+
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+python scripts\release_check.py --strict      # same as `make check-strict`
+```
+
+PowerShell 5.1 has no `&&`; run commands on separate lines or separate them with `;`.
+
 ## Before sending a change
 
 ```bash

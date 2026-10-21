@@ -111,14 +111,17 @@ class MiscTests(IngestBase):
         outside = tempfile.mkdtemp()
         self.addCleanup(lambda: os.rmdir(outside))
         link = self.dir / "link"
-        os.symlink(outside, link)
+        try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("creating symlinks needs extra privileges on this platform")
         with self.assertRaises(PathSecurityError):
             safe_path(self.dir, "link/file.csv")
 
     def test_hash_changes_with_content(self):
         a = self.write("a.txt", "one")
         h1 = file_sha256(a)
-        a.write_text("two")
+        a.write_text("two", encoding="utf-8")
         self.assertNotEqual(h1, file_sha256(a))
 
     def test_chunked_property(self):

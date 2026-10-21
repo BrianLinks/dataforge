@@ -93,7 +93,7 @@ class FuzzTests(unittest.TestCase):
         for i in range(120 * SCALE):
             cut = rng.randint(1, len(doc))
             path = self.dir / f"t{i}.json"
-            path.write_text(doc[:cut])
+            path.write_text(doc[:cut], encoding="utf-8")
             self.expect_clean(lambda p=path: list(open_source(p).records()), f"truncated at {cut}")
 
     def test_schema_parser_on_mutated_schemas(self):
@@ -121,7 +121,7 @@ class FuzzTests(unittest.TestCase):
 
     def test_project_config_on_mutated_configs(self):
         (self.dir / "s.json").write_text(json.dumps({"name": "t", "fields": [{"name": "a", "type": "integer"},
-                                                                          {"name": "ts", "type": "datetime"}]}))
+                                                                          {"name": "ts", "type": "datetime"}]}), encoding="utf-8")
         (self.dir / "d.csv").write_text("a,ts\n1,2026-01-01\n")
         base = {"database": "db.sqlite", "output_dir": "out", "notifications": [{"file": "e.jsonl"}],
                 "datasets": [{"name": "t", "path": "d.csv", "schema": "s.json", "format": "csv", "chunk_size": 10,

@@ -52,7 +52,7 @@ class SinkTests(unittest.TestCase):
         n = Notifier((Sink(frozenset({"issue_opened"}), file=out),))
         other = Event("run_failed", "orders", "r2", "t", {})
         self.assertEqual(n.emit([EV, other, EV]), [])
-        lines = [json.loads(x) for x in out.read_text().splitlines()]
+        lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["type"] for x in lines], ["issue_opened", "issue_opened"])
         self.assertEqual(lines[0]["data"], {"metric_id": "m"})
 
@@ -62,11 +62,11 @@ class SinkTests(unittest.TestCase):
         script.write_text(f"import sys\nopen({str(sink)!r}, 'a').write(sys.stdin.read() + '\\n')\n")
         n = Notifier((Sink(frozenset({"issue_opened"}), command=(sys.executable, str(script))),))
         self.assertEqual(n.emit([EV]), [])
-        self.assertEqual(json.loads(sink.read_text())["dataset"], "orders")
+        self.assertEqual(json.loads(sink.read_text(encoding="utf-8"))["dataset"], "orders")
 
     def test_failures_are_reported_not_raised(self):
         fail = self.dir / "fail.py"
-        fail.write_text("import sys\nsys.stderr.write('nope')\nsys.exit(3)\n")
+        fail.write_text("import sys\nsys.stderr.write('nope')\nsys.exit(3)\n", encoding="utf-8")
         n = Notifier((Sink(frozenset({"issue_opened"}), command=(sys.executable, str(fail))),
                       Sink(frozenset({"issue_opened"}), command=("definitely-not-a-command-xyz",)),
                       Sink(frozenset({"issue_opened"}), file=self.dir / "ok.jsonl")))
@@ -78,7 +78,7 @@ class SinkTests(unittest.TestCase):
 
     def test_timeout(self):
         slow = self.dir / "slow.py"
-        slow.write_text("import time\ntime.sleep(5)\n")
+        slow.write_text("import time\ntime.sleep(5)\n", encoding="utf-8")
         n = Notifier((Sink(frozenset({"issue_opened"}), command=(sys.executable, str(slow))),), timeout=0.3)
         (problem,) = n.emit([EV])
         self.assertIn("timed out", problem)
@@ -96,9 +96,9 @@ class IntegrationTests(unittest.TestCase):
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
         self.cfg_path = write_project(self.dir, GenSpec(rows=300, null_rate=0, invalid_rate=0.2, duplicate_rate=0.03, seed=7))
-        raw = json.loads(self.cfg_path.read_text())
+        raw = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         raw["notifications"] = [{"file": "out/events.jsonl"}]
-        self.cfg_path.write_text(json.dumps(raw))
+        self.cfg_path.write_text(json.dumps(raw), encoding="utf-8")
         self.proj = load_project(self.cfg_path)
         self.cfg = self.proj.datasets[0]
         self.store = Store()
@@ -107,7 +107,7 @@ class IntegrationTests(unittest.TestCase):
         self.events = self.dir / "out" / "events.jsonl"
 
     def read(self):
-        return [json.loads(x) for x in self.events.read_text().splitlines()] if self.events.exists() else []
+        return [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines()] if self.events.exists() else []
 
     def test_opened_then_resolved_then_failed(self):
         out = run_dataset(self.cfg, self.store, NOW, self.proj.output_dir, notifier=self.notifier)
@@ -132,9 +132,9 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("not found", failed[0]["data"]["error"])
 
     def test_cli_warns_on_hook_failure_but_run_succeeds(self):
-        raw = json.loads(self.cfg_path.read_text())
+        raw = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         raw["notifications"] = [{"command": ["definitely-not-a-command-xyz"]}]
-        self.cfg_path.write_text(json.dumps(raw))
+        self.cfg_path.write_text(json.dumps(raw), encoding="utf-8")
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = main(["run", str(self.cfg_path), "--now", "2026-10-17T09:00:00"])
@@ -142,7 +142,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("warning: notification failed", err.getvalue())
 
     def test_project_config_validates_notifications(self):
-        raw = json.loads(self.cfg_path.read_text())
+        raw = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         raw["notifications"] = [{"command": "echo hi"}]
         with self.assertRaisesRegex(ConfigError, "argv list"):
             parse_project(raw, self.dir)
