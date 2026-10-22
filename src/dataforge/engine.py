@@ -12,6 +12,7 @@ from dataforge.checks import (
     UniquenessCheck, ValidityCheck, build_context, schema_conformance,
 )
 from dataforge.checks.base import Check
+from dataforge.checks.distribution import AnyProfile
 from dataforge.checks.referential import ReferenceCheck, load_reference_keys
 from dataforge.config import DatasetConfig
 from dataforge.errors import DataForgeError
@@ -119,7 +120,8 @@ def _notify(notifier: Notifier | None, outcome: RunOutcome, started: str, events
         outcome.notification_errors = notifier.emit(events)
 
 
-def _execute(cfg: DatasetConfig, store: Store, now: datetime):  # type: ignore[no-untyped-def]
+def _execute(cfg: DatasetConfig, store: Store, now: datetime) -> tuple[
+        list[MetricResult], int, int, dict[str, AnyProfile], list[dict[str, Any]]]:
     source = open_source(cfg.path, cfg.format, cfg.delimiter)
     checks = build_checks(cfg, store, now)
     errors: list[dict[str, Any]] = []
@@ -134,7 +136,7 @@ def _execute(cfg: DatasetConfig, store: Store, now: datetime):  # type: ignore[n
             for check in checks:
                 check.observe(ctx)
     metrics = [schema_conformance(cfg.name, cfg.schema, source.columns)]
-    new_profiles = {}
+    new_profiles: dict[str, AnyProfile] = {}
     for check in checks:
         metrics.extend(check.results())
         new_profiles.update(getattr(check, "new_profiles", {}))
@@ -142,8 +144,8 @@ def _execute(cfg: DatasetConfig, store: Store, now: datetime):  # type: ignore[n
                                 RUN_COLUMN, 1, 0, True, None, "run completed"))
     names = set(cfg.schema.field_names)
     for m in metrics:
-        if not m.covers and m.column in names:
-            m.covers = (m.column,)  # type: ignore[assignment]
+        if not m.covers and m.column is not None and m.column in names:
+            m.covers = (m.column,)
         for v in m.violations:
             if len(errors) < MAX_ERROR_ROWS:
                 errors.append(v.to_dict() | {"metric_id": m.metric_id})

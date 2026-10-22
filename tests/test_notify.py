@@ -59,7 +59,7 @@ class SinkTests(unittest.TestCase):
     def test_command_sink_receives_json_on_stdin(self):
         sink = self.dir / "got.txt"
         script = self.dir / "hook.py"
-        script.write_text(f"import sys\nopen({str(sink)!r}, 'a').write(sys.stdin.read() + '\\n')\n")
+        script.write_text(f"import sys\nopen({str(sink)!r}, 'a').write(sys.stdin.read() + '\\n')\n", encoding="utf-8")
         n = Notifier((Sink(frozenset({"issue_opened"}), command=(sys.executable, str(script))),))
         self.assertEqual(n.emit([EV]), [])
         self.assertEqual(json.loads(sink.read_text(encoding="utf-8"))["dataset"], "orders")
@@ -95,7 +95,8 @@ class IntegrationTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        self.cfg_path = write_project(self.dir, GenSpec(rows=300, null_rate=0, invalid_rate=0.2, duplicate_rate=0.03, seed=7))
+        spec = GenSpec(rows=300, null_rate=0, invalid_rate=0.2, duplicate_rate=0.03, seed=7)
+        self.cfg_path = write_project(self.dir, spec)
         raw = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         raw["notifications"] = [{"file": "out/events.jsonl"}]
         self.cfg_path.write_text(json.dumps(raw), encoding="utf-8")
@@ -107,7 +108,9 @@ class IntegrationTests(unittest.TestCase):
         self.events = self.dir / "out" / "events.jsonl"
 
     def read(self):
-        return [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines()] if self.events.exists() else []
+        if not self.events.exists():
+            return []
+        return [json.loads(x) for x in self.events.read_text(encoding="utf-8").splitlines()]
 
     def test_opened_then_resolved_then_failed(self):
         out = run_dataset(self.cfg, self.store, NOW, self.proj.output_dir, notifier=self.notifier)
@@ -121,7 +124,8 @@ class IntegrationTests(unittest.TestCase):
         # clean data auto-resolves the issues and says so
         write_csv_file(self.cfg.path, GenSpec(rows=300, seed=1, null_rate=0, invalid_rate=0, duplicate_rate=0,
                                               end=datetime(2026, 10, 17, 8)))
-        fixed = run_dataset(self.cfg, self.store, NOW + timedelta(hours=1), self.proj.output_dir, notifier=self.notifier)
+        later = NOW + timedelta(hours=1)
+        fixed = run_dataset(self.cfg, self.store, later, self.proj.output_dir, notifier=self.notifier)
         resolved = [e for e in self.read() if e["type"] == "issue_resolved"]
         self.assertEqual(len(resolved), fixed.issues.auto_resolved)
         # a missing file emits run_failed

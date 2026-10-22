@@ -1,13 +1,12 @@
 import json
 import tempfile
 import unittest
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dataforge.checks import build_context
 from dataforge.checks.referential import ReferenceCheck, load_reference_keys
-from dataforge.config import load_project, parse_project
+from dataforge.config import parse_project
 from dataforge.engine import build_checks, run_dataset
 from dataforge.errors import ConfigError, IngestError
 from dataforge.gen import GenSpec, write_project
@@ -26,13 +25,13 @@ class LoadTests(unittest.TestCase):
 
     def test_keys_are_coerced_to_local_type_and_junk_skipped(self):
         p = self.dir / "c.csv"
-        p.write_text("id,name\n1,a\n02,b\n x ,c\n,d\n3.0,e\n")
+        p.write_text("id,name\n1,a\n02,b\n x ,c\n,d\n3.0,e\n", encoding="utf-8")
         keys = load_reference_keys(p, "id", Field("customer_id", "integer"))
         self.assertEqual(keys, frozenset({1, 2}))  # "02" -> 2; "x", "" and "3.0" (string) are skipped
 
     def test_missing_key_column(self):
         p = self.dir / "c.csv"
-        p.write_text("id,name\n1,a\n")
+        p.write_text("id,name\n1,a\n", encoding="utf-8")
         with self.assertRaisesRegex(IngestError, "no column 'nope'"):
             load_reference_keys(p, "nope", Field("x", "integer"))
 
@@ -62,7 +61,8 @@ class EngineTests(unittest.TestCase):
         self.store = Store()
         self.addCleanup(self.store.close)
         write_project(self.dir, GenSpec(rows=200, null_rate=0, invalid_rate=0, duplicate_rate=0))
-        (self.dir / "data" / "ids.csv").write_text("id\n" + "\n".join(str(i) for i in range(1, 201)) + "\n")
+        ids = "\n".join(str(i) for i in range(1, 201))
+        (self.dir / "data" / "ids.csv").write_text("id\n" + ids + "\n", encoding="utf-8")
 
     def config(self, **ref):
         raw = json.loads((self.dir / "dataforge.json").read_text(encoding="utf-8"))
@@ -80,7 +80,8 @@ class EngineTests(unittest.TestCase):
         proj = self.config()
         cfg = proj.datasets[0]
         first = run_dataset(cfg, self.store, NOW, proj.output_dir)
-        (self.dir / "data" / "ids.csv").write_text("id\n" + "\n".join(str(i) for i in range(1, 150)) + "\n")
+        ids = "\n".join(str(i) for i in range(1, 150))
+        (self.dir / "data" / "ids.csv").write_text("id\n" + ids + "\n", encoding="utf-8")
         second = run_dataset(cfg, self.store, NOW, proj.output_dir)
         self.assertEqual(second.status, "success")  # not skipped: reference content is part of the run id
         self.assertNotEqual(first.run_id, second.run_id)

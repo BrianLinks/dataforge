@@ -13,10 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dataforge.checks import CompletenessCheck, UniquenessCheck, ValidityCheck, build_context
-from dataforge.gen import GenSpec, write_csv_file
+from dataforge.gen import ORDERS_SCHEMA, GenSpec, write_csv_file
 from dataforge.ingest import open_source
 from dataforge.schema import Schema
-from dataforge.gen import ORDERS_SCHEMA
 
 
 def run(path: Path, schema: Schema, materialise: bool, trace: bool) -> tuple[float, float]:

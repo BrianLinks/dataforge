@@ -41,7 +41,8 @@ class DocsExamplesTests(unittest.TestCase):
         pipe = next(b for b in self.blocks() if "steps" in b)
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / "in.csv"
-            src.write_text("order_id,email,amount\n1, A@X.COM ,5.5\n1,dup@x.com,6\n2,b@x.com,oops\n3,c@x.com,-1\n")
+            rows = ["order_id,email,amount", "1, A@X.COM ,5.5", "1,dup@x.com,6", "2,b@x.com,oops", "3,c@x.com,-1"]
+            src.write_text("\n".join(rows) + "\n", encoding="utf-8")
             res = run_pipeline(parse_pipeline(pipe), src, Path(t) / "out.csv")
             self.assertEqual(res.rows_out, 1)
             self.assertIn("a@x.com", (Path(t) / "out.csv").read_text(encoding="utf-8"))

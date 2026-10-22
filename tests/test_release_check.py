@@ -49,7 +49,8 @@ class GateTests(unittest.TestCase):
     def test_link_check_finds_broken_relative_links_only(self):
         self.tree()
         (self.root / "docs" / "real.md").write_text("x", encoding="utf-8")
-        (self.root / "README.md").write_text("[ok](docs/real.md) [web](https://example.com) [anchor](#top)", encoding="utf-8")
+        (self.root / "README.md").write_text(
+            "[ok](docs/real.md) [web](https://example.com) [anchor](#top)", encoding="utf-8")
         (self.root / "CONTRIBUTING.md").write_text("[bad](docs/missing.md)", encoding="utf-8")
         with self.patched():
             status, detail = self.rc.check_links()

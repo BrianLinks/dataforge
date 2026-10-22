@@ -305,7 +305,8 @@ def _eval(node: Any, row: dict[str, Any]) -> Any:
             return fn(*args)
         except (TypeError, ValueError, AttributeError, OverflowError) as exc:
             # e.g. len(5), lower(3), date('not a date'): a data problem, not a crash
-            raise RuleEvalError(f"{node.name}() cannot be applied to {[type(a).__name__ for a in args]}: {exc}") from exc
+            kinds = [type(a).__name__ for a in args]
+            raise RuleEvalError(f"{node.name}() cannot be applied to {kinds}: {exc}") from exc
     raise RuleEvalError(f"unsupported node {node!r}")  # pragma: no cover
 
 

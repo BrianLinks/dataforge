@@ -36,11 +36,12 @@ class Pipeline:
         return columns
 
     def apply(self, row: dict[str, Any]) -> dict[str, Any] | None:
-        current: dict[str, Any] | None = row
+        current = row
         for step in self.steps:
-            current = step.run(current)  # type: ignore[arg-type]
-            if current is None:
+            result = step.run(current)
+            if result is None:
                 return None
+            current = result
         return current
 
     def reset_stats(self) -> None:

@@ -195,9 +195,10 @@ class RunTests(Base):
 
     def test_jsonl_in_jsonl_out(self):
         src = self.dir / "in.jsonl"
-        src.write_text("\n".join(json.dumps({"id": i, "v": i % 3}) for i in range(10)) + "\n")
+        src.write_text("\n".join(json.dumps({"id": i, "v": i % 3}) for i in range(10)) + "\n", encoding="utf-8")
         out = self.dir / "o.jsonl"
-        res = run_pipeline(spec({"op": "filter", "expr": "v == 0"}, {"op": "derive", "column": "w", "expr": "id + 1"}), src, out, chunk_size=3)
+        pipeline = spec({"op": "filter", "expr": "v == 0"}, {"op": "derive", "column": "w", "expr": "id + 1"})
+        res = run_pipeline(pipeline, src, out, chunk_size=3)
         got = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([g["id"] for g in got], [0, 3, 6, 9])
         self.assertEqual(got[1]["w"], 4)

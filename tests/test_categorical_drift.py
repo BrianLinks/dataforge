@@ -2,7 +2,6 @@ import random
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from dataforge.checks import (
     CategoryProfile, DistributionCheck, build_category_profile, build_context, category_psi,
@@ -10,7 +9,7 @@ from dataforge.checks import (
 from dataforge.checks.distribution import MAX_CATEGORIES, OTHER
 from dataforge.config import load_project
 from dataforge.engine import run_dataset
-from dataforge.gen import GenSpec, write_csv_file, write_project
+from dataforge.gen import GenSpec, write_project
 from dataforge.schema import Schema
 from dataforge.store import RunRecord, Store, make_run_id
 from tests.props import forall
@@ -74,7 +73,8 @@ class CategoricalCheckTests(unittest.TestCase):
         feed(first, self.rows([5, 3, 2]))
         baseline = first.new_profiles["tier"]
         self.assertIsInstance(baseline, CategoryProfile)
-        stable = feed(DistributionCheck("t", SCHEMA, {"tier": baseline}, columns=["tier"]), self.rows([5, 3, 2], seed=2))
+        check = DistributionCheck("t", SCHEMA, {"tier": baseline}, columns=["tier"])
+        stable = feed(check, self.rows([5, 3, 2], seed=2))
         self.assertTrue(stable["tier"].healthy, stable["tier"].detail)
         drift = feed(DistributionCheck("t", SCHEMA, {"tier": baseline}, columns=["tier"]), self.rows([1, 1, 8], seed=3))
         self.assertFalse(drift["tier"].healthy)

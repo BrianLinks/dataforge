@@ -11,11 +11,12 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 STATUSES = ("new", "paid", "shipped", "void")
 EMAIL_DOMAINS = ("example.com", "mail.test", "corp.io")
 
-ORDERS_SCHEMA = {
+ORDERS_SCHEMA: dict[str, Any] = {
     "name": "orders", "version": 1, "primary_key": ["order_id"],
     "fields": [
         {"name": "order_id", "type": "integer", "nullable": False, "unique": True, "min": 1},
@@ -88,7 +89,7 @@ def write_csv_file(path: str | Path, spec: GenSpec) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     rng = random.Random(spec.seed + 1)
-    cols = [f["name"] for f in ORDERS_SCHEMA["fields"]]  # type: ignore[union-attr]
+    cols = [f["name"] for f in ORDERS_SCHEMA["fields"]]
     with open(p, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(cols)

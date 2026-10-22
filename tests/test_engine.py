@@ -161,7 +161,8 @@ class RunTests(EngineBase):
     def test_jsonl_source(self):
         from dataforge.gen import write_jsonl_file
         proj, cfg = self.project(null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0)
-        path = write_jsonl_file(self.dir / "data" / "orders.jsonl", GenSpec(rows=300, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0))
+        spec = GenSpec(rows=300, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0)
+        path = write_jsonl_file(self.dir / "data" / "orders.jsonl", spec)
         out = run_dataset(replace(cfg, path=path, format=None), self.store, NOW, proj.output_dir)
         self.assertEqual((out.status, out.rows_total), ("success", 300))
         self.assertEqual(out.unhealthy, [], explain(out))

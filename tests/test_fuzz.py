@@ -120,9 +120,9 @@ class FuzzTests(unittest.TestCase):
             self.expect_clean(lambda m=mutate_json(rng, base): parse_notifications(m, self.dir), "notifications")
 
     def test_project_config_on_mutated_configs(self):
-        (self.dir / "s.json").write_text(json.dumps({"name": "t", "fields": [{"name": "a", "type": "integer"},
-                                                                          {"name": "ts", "type": "datetime"}]}), encoding="utf-8")
-        (self.dir / "d.csv").write_text("a,ts\n1,2026-01-01\n")
+        schema = {"name": "t", "fields": [{"name": "a", "type": "integer"}, {"name": "ts", "type": "datetime"}]}
+        (self.dir / "s.json").write_text(json.dumps(schema), encoding="utf-8")
+        (self.dir / "d.csv").write_text("a,ts\n1,2026-01-01\n", encoding="utf-8")
         base = {"database": "db.sqlite", "output_dir": "out", "notifications": [{"file": "e.jsonl"}],
                 "datasets": [{"name": "t", "path": "d.csv", "schema": "s.json", "format": "csv", "chunk_size": 10,
                               "freshness": {"column": "ts", "max_age_hours": 5},

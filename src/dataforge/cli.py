@@ -16,12 +16,12 @@ from dataforge.errors import ConfigError, DataForgeError
 from dataforge.fsutil import atomic_write_text
 from dataforge.gen import GenSpec, write_project
 from dataforge.issues import assign, comment, list_issues, resolve
+from dataforge.notify import Notifier
 from dataforge.pipeline import dry_run, load_pipeline, run_pipeline
 from dataforge.profile import infer_schema, profile_source
 from dataforge.report import export_json, export_metrics_csv, render_dashboard
 from dataforge.schema import Schema, diff_schemas
 from dataforge.scoring import known_metric_ids, metric_trend, run_history, sparkline
-from dataforge.notify import Notifier
 from dataforge.store import Store
 from dataforge.watch import WatchEvent, watch
 

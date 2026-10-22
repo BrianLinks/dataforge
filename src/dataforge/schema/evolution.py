@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from dataforge.schema.model import Field, Schema
 
@@ -61,18 +62,18 @@ def _diff_field(old: Field, new: Field) -> list[Change]:
     return out
 
 
-def _tightened(key: str, a: object, b: object) -> bool:
+def _tightened(key: str, a: Any, b: Any) -> bool:
     if a is None:
         return b is not None
     if b is None:
         return False
     try:
         if key in ("min", "min_length"):
-            return b > a  # type: ignore[operator]
+            return b > a
         if key in ("max", "max_length"):
-            return b < a  # type: ignore[operator]
+            return b < a
         if key == "enum":
-            return not set(a) <= set(b)  # type: ignore[call-overload]
+            return not set(a) <= set(b)
     except TypeError:
         return True
     return True  # a changed pattern is conservatively breaking

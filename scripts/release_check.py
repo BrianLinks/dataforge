@@ -25,10 +25,10 @@ PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
 Result = tuple[str, str]  # (status, detail)
 
 
-def run(cmd: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
+def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "PYTHONPATH": str(SRC), "PYTHONUTF8": "1"}  # keep SYSTEMROOT etc. on Windows
     return subprocess.run(cmd, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
-                          capture_output=True, env=env, **kw)  # type: ignore[call-overload]
+                          capture_output=True, env=env)
 
 
 def have_module(name: str) -> bool:
@@ -118,7 +118,7 @@ def check_smoke() -> Result:
         for args in steps:
             p = run([sys.executable, "-m", "dataforge", *args])
             if p.returncode != 0:
-                return FAIL, f"`dataforge {' '.join(a for a in args[:1])}` exited {p.returncode}: {p.stderr.strip()[-200:]}"
+                return FAIL, f"`dataforge {args[0]}` exited {p.returncode}: {p.stderr.strip()[-200:]}"
         dash = (demo / "out" / "dashboard.html").read_text(encoding="utf-8")
         if "<script" in dash or re.search(r"(?:src|href)=[\"']https?:", dash):
             return FAIL, "dashboard is not self-contained"

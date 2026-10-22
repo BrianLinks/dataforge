@@ -65,7 +65,8 @@ def generate(directory: str | Path, seed: int = 11, customers: int = 200, orders
             continue
         pay_rows.append({
             "payment_id": 10_000 + i, "order_id": order["order_id"],
-            "paid_at": (datetime.fromisoformat(str(order["order_date"])) + timedelta(minutes=rng.randint(1, 90))).isoformat(),
+            "paid_at": (datetime.fromisoformat(str(order["order_date"]))
+                        + timedelta(minutes=rng.randint(1, 90))).isoformat(),
             "amount": abs(float(order["total"])),
         })
     orphan_orders = 4

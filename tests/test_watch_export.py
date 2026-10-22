@@ -1,11 +1,12 @@
 import contextlib
 import csv
 import io
+import itertools
 import json
 import os
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dataforge.cli import main
@@ -37,20 +38,24 @@ class WatchTests(Base):
         self.assertIsNone(signature(self.dir / "absent"))
 
     def test_runs_first_then_only_on_change(self):
-        def mutate_after_two_polls(seconds, state={"n": 0}):
-            state["n"] += 1
-            if state["n"] == 2:
+        polls = itertools.count(1)
+
+        def mutate_after_two_polls(seconds):
+            n = next(polls)
+            if n == 2:
                 write_csv_file(self.cfg.path, GenSpec(rows=200, seed=9, null_rate=0, invalid_rate=0, duplicate_rate=0))
-                os.utime(self.cfg.path, ns=(10**18, 10**18 + state["n"]))  # force a distinct mtime
+                os.utime(self.cfg.path, ns=(10**18, 10**18 + n))  # force a distinct mtime
 
         events = watch(self.proj, self.store, interval=0, cycles=4, sleep=mutate_after_two_polls, clock=lambda: NOW)
         self.assertEqual([(e.cycle, e.outcome.status) for e in events], [(1, "success"), (3, "success")])
         self.assertEqual(len(self.store.runs()), 2)
 
     def test_touched_but_identical_file_is_skipped_by_run_id(self):
-        def touch(seconds, state={"n": 0}):
-            state["n"] += 1
-            os.utime(self.cfg.path, ns=(10**18 + state["n"], 10**18 + state["n"]))
+        ticks = itertools.count(1)
+
+        def touch(seconds):
+            n = next(ticks)
+            os.utime(self.cfg.path, ns=(10**18 + n, 10**18 + n))
 
         events = watch(self.proj, self.store, interval=0, cycles=3, sleep=touch, clock=lambda: NOW)
         self.assertEqual([e.outcome.status for e in events], ["success", "skipped", "skipped"])
@@ -64,9 +69,10 @@ class WatchTests(Base):
     def test_deleted_file_surfaces_failure_then_recovers(self):
         original = self.cfg.path.read_bytes()
 
-        def flip(seconds, state={"n": 0}):
-            state["n"] += 1
-            if state["n"] == 1:
+        steps = itertools.count(1)
+
+        def flip(seconds):
+            if next(steps) == 1:
                 self.cfg.path.unlink()
             else:
                 self.cfg.path.write_bytes(original)
@@ -102,7 +108,8 @@ class ExportTests(Base):
     def test_empty_store(self):
         self.assertEqual(json.loads(export_json(Store()))["metrics"], [])
         self.assertEqual(export_metrics_csv(Store()).strip(), ",".join(
-            ["dataset", "run_id", "started_at", "metric_id", "family", "column", "total", "failures", "healthy", "value", "detail"]))
+            ["dataset", "run_id", "started_at", "metric_id", "family", "column", "total", "failures",
+             "healthy", "value", "detail"]))
 
 
 class CliTests(Base):

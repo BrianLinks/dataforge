@@ -24,11 +24,14 @@ where = ["src"]
 dataforge = ["py.typed"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/dataforge/report/dashboard.py" = ["E501"]  # embedded CSS/HTML template
 
 [tool.mypy]
 python_version = "3.10"

@@ -57,7 +57,7 @@ class CompareTests(unittest.TestCase):
     def test_cross_format(self):
         old = self.csv("o.csv", "id,v", ["1,a", "2,b"])
         jl = self.dir / "n.jsonl"
-        jl.write_text('{"id": 1, "v": "a"}\n{"id": 2, "v": "B"}\n')
+        jl.write_text('{"id": 1, "v": "a"}\n{"id": 2, "v": "B"}\n', encoding="utf-8")
         r = compare_sources(old, str(jl), ["id"])
         self.assertEqual(r.changes_by_column, {"v": 1})
 

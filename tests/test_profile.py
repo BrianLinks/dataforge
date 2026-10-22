@@ -87,7 +87,8 @@ class ProfileSourceTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
 
     def test_profile_of_generated_orders(self):
-        path = write_csv_file(self.dir / "o.csv", GenSpec(rows=400, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0))
+        clean = GenSpec(rows=400, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0)
+        path = write_csv_file(self.dir / "o.csv", clean)
         prof = profile_source(str(path))
         by = {c.name: c for c in prof.columns}
         self.assertEqual(prof.rows, 400)
@@ -106,7 +107,7 @@ class ProfileSourceTests(unittest.TestCase):
 
     def test_jsonl_with_late_columns(self):
         p = self.dir / "a.jsonl"
-        p.write_text('{"a":1}\n{"a":2}\n{"a":3,"b":"x"}\n')
+        p.write_text('{"a":1}\n{"a":2}\n{"a":3,"b":"x"}\n', encoding="utf-8")
         by = {c.name: c for c in profile_source(str(p)).columns}
         self.assertEqual((by["b"].count, by["b"].nulls), (3, 2))
 
@@ -118,7 +119,8 @@ class InferTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
 
     def test_inferred_schema_accepts_its_own_clean_source(self):
-        path = write_csv_file(self.dir / "o.csv", GenSpec(rows=500, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0))
+        clean = GenSpec(rows=500, null_rate=0.0, invalid_rate=0.0, duplicate_rate=0.0)
+        path = write_csv_file(self.dir / "o.csv", clean)
         schema, renamed = infer_schema(profile_source(str(path)), "orders", bounds=True)
         self.assertEqual(renamed, {})
         f = {x.name: x for x in schema.fields}
@@ -126,7 +128,8 @@ class InferTests(unittest.TestCase):
         self.assertFalse(f["order_id"].nullable)
         self.assertEqual(f["status"].enum, ("new", "paid", "shipped", "void"))
         self.assertIsNotNone(f["amount"].min)
-        checks = [CompletenessCheck("o", schema, max_null_rate=1.0), UniquenessCheck("o", schema), ValidityCheck("o", schema)]
+        checks = [CompletenessCheck("o", schema, max_null_rate=1.0), UniquenessCheck("o", schema),
+                  ValidityCheck("o", schema)]
         for row in open_source(path).rows():
             ctx = build_context(schema, row.index, row.data)
             for c in checks:
@@ -141,7 +144,7 @@ class InferTests(unittest.TestCase):
 
     def test_awkward_column_names(self):
         p = self.dir / "w.csv"
-        p.write_text("First Name,2nd col,First Name!,ok\na,1,b,c\n")
+        p.write_text("First Name,2nd col,First Name!,ok\na,1,b,c\n", encoding="utf-8")
         schema, renamed = infer_schema(profile_source(str(p)), "my data")
         self.assertEqual(schema.field_names, ("First_Name", "c_2nd_col", "First_Name_2", "ok"))
         self.assertEqual(renamed["c_2nd_col"], "2nd col")
@@ -169,7 +172,7 @@ class ToleranceTests(unittest.TestCase):
     def test_inference_tolerates_strays_and_strict_mode_does_not(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "d.csv"
-            p.write_text("id,v\n" + "\n".join(f"{i},{i * 2}" for i in range(200)) + "\n201,oops\n")
+            p.write_text("id,v\n" + "\n".join(f"{i},{i * 2}" for i in range(200)) + "\n201,oops\n", encoding="utf-8")
             prof = profile_source(str(p))
             loose, _ = infer_schema(prof, "d")
             strict, _ = infer_schema(prof, "d", min_share=1.0)

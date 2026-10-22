@@ -90,7 +90,7 @@ class CliTests(unittest.TestCase):
 
     def test_transform(self):
         src = self.dir / "in.csv"
-        src.write_text("id,name\n1, A \n2,B\n")
+        src.write_text("id,name\n1, A \n2,B\n", encoding="utf-8")
         pipe = self.dir / "p.json"
         pipe.write_text(json.dumps({"steps": [{"op": "trim"}, {"op": "lower", "columns": ["name"]}]}), encoding="utf-8")
         code, out, _ = cli("transform", "--input", str(src), "--pipeline", str(pipe), "--dry-run")
@@ -149,11 +149,11 @@ class CompareCliTests(unittest.TestCase):
     def test_compare_exit_codes_and_json(self):
         with tempfile.TemporaryDirectory() as t:
             a, b = Path(t) / "a.csv", Path(t) / "b.csv"
-            a.write_text("id,v\n1,x\n2,y\n")
-            b.write_text("id,v\n1,x\n2,y\n")
+            a.write_text("id,v\n1,x\n2,y\n", encoding="utf-8")
+            b.write_text("id,v\n1,x\n2,y\n", encoding="utf-8")
             code, out, _ = cli("compare", str(a), str(b), "--key", "id")
             self.assertEqual(code, 0)
-            b.write_text("id,v\n1,x\n2,z\n3,w\n")
+            b.write_text("id,v\n1,x\n2,z\n3,w\n", encoding="utf-8")
             code, out, _ = cli("compare", str(a), str(b), "--key", "id")
             self.assertEqual(code, 1)
             self.assertIn("added 1", out)
