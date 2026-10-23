@@ -2,6 +2,7 @@
 
 ## [0.2.0] - 2026-10-20
 ### Added
+- Weblogs example: a schema-less onboarding walkthrough, tested end to end.
 - Per-group freshness (`freshness.group_by`) and an IoT example with exact planted defects.
 - `profile` and `infer-schema` commands backed by a streaming column profiler, with tolerant
   type inference (`--strict-types` to disable).
@@ -21,6 +22,8 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- Integer columns with few distinct values (HTTP status codes, ratings) are now drift-checked as categories;
+  a jump from 1% to 18% 5xx responses scored below the alert threshold under numeric PSI.
 - Dataset-level findings (such as a stale device) now name the offending value instead of "row 0".
 - Hostile input found by new fuzz tests: wrong-typed values in schemas (`pattern`, `enum`),
   pipelines (`op`, `expr`), notifications (`on`) and config (`database`, `format`, `delimiter`)

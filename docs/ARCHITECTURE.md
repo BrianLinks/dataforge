@@ -31,7 +31,10 @@ coverage score).
 - **Completeness**: required columns allow zero nulls; optional columns allow `max_null_rate`.
 - **Uniqueness**: nulls are ignored (completeness owns them); composite primary keys supported.
 - **Validity**: coercion failures and constraint violations are separate violation codes.
-- **Distributions**: decile-bin PSI (alert above 0.2) and a KS distance computed against a
+- **Distributions**: numeric columns use decile-bin PSI; string columns with an enum, and integer columns
+  with at most 20 distinct values at baseline time (status codes, ratings, flags), are compared as
+  categories, because discrete codes blur together under numeric binning. An existing numeric baseline is
+  never silently converted. Numeric: decile-bin PSI (alert above 0.2) and a KS distance computed against a
   101-point quantile sketch stored as the baseline. Constant baselines are split around their
   single value so any change registers.
 - **Freshness**: newest timestamp vs. `max_age_hours`; naive timestamps are treated as UTC.

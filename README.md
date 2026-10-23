@@ -38,9 +38,9 @@ and configuration); add `--force` to record another run.
 
 ## Worked example
 
-Two projects with planted defects and walkthroughs: `examples/retail/` (customers, orders, payments:
-references, rules, uniqueness) and `examples/iot/` (sensor readings: per-device freshness, composite
-keys, JSONL input).
+Three projects with walkthroughs: `examples/retail/` (customers, orders, payments: references, rules,
+uniqueness), `examples/iot/` (sensor readings: per-device freshness, composite keys, JSONL input) and
+`examples/weblogs/` (start with no schema: profile, infer, then catch a bad second day).
 
 ## What it checks
 

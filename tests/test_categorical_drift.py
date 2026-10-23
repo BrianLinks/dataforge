@@ -124,3 +124,67 @@ class EngineIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IntegerCodeTests(unittest.TestCase):
+    """Integer columns with few distinct values (status codes, ratings) behave as categories."""
+
+    INT = Schema.from_dict({"name": "c", "fields": [{"name": "code", "type": "integer"}]})
+
+    def run_check(self, values, baselines=None):
+        check = DistributionCheck("c", self.INT, baselines or {})
+        for i, v in enumerate(values, 1):
+            check.observe(build_context(self.INT, i, {"code": v}))
+        (metric,) = check.results()
+        return check, metric
+
+    @staticmethod
+    def codes(error_share, n=2000, seed=1):
+        r = random.Random(seed)
+        return [
+            r.choice((500, 502, 503)) if r.random() < error_share
+            else r.choices((200, 201, 304, 404), (80, 6, 8, 6))[0]
+            for _ in range(n)
+        ]
+
+    def test_status_code_error_burst_is_detected_as_categorical_drift(self):
+        first, _ = self.run_check(self.codes(0.01))
+        baseline = first.new_profiles["code"]
+        self.assertIsInstance(baseline, CategoryProfile)
+        _, calm = self.run_check(self.codes(0.01, seed=2), {"code": baseline})
+        _, burst = self.run_check(self.codes(0.18, seed=3), {"code": baseline})
+        self.assertTrue(calm.healthy, calm.detail)
+        self.assertFalse(burst.healthy, burst.detail)
+        self.assertIn("categories", burst.detail)
+        self.assertGreater(burst.value, 0.2)
+
+    def test_numeric_psi_alone_would_have_missed_the_burst(self):
+        from dataforge.checks import build_profile, psi
+        base, burst = [float(v) for v in self.codes(0.01)], [float(v) for v in self.codes(0.18, seed=3)]
+        self.assertLess(psi(build_profile(base), burst), 0.2)  # why integer codes need category treatment
+
+    def test_cardinality_boundary(self):
+        at_limit, _ = self.run_check([i % 20 for i in range(400)])
+        over, _ = self.run_check([i % 21 for i in range(420)])
+        self.assertIsInstance(at_limit.new_profiles["code"], CategoryProfile)
+        self.assertNotIsInstance(over.new_profiles["code"], CategoryProfile)
+
+    def test_high_cardinality_integers_stay_numeric(self):
+        check, _ = self.run_check(list(range(5000)))
+        self.assertIn(OTHER, check.counts["code"])          # overflowed the category tracker...
+        self.assertNotIsInstance(check.new_profiles["code"], CategoryProfile)
+
+    def test_existing_numeric_baseline_keeps_numeric_behaviour(self):
+        from dataforge.checks import build_profile
+        old = build_profile([float(v) for v in self.codes(0.01)])
+        check, metric = self.run_check(self.codes(0.01, seed=5), {"code": old})
+        self.assertEqual(check.new_profiles, {})          # no silent re-baselining of existing data
+        self.assertIn("KS=", metric.detail)               # still compared numerically
+
+    def test_floats_and_strings_are_unaffected(self):
+        schema = Schema.from_dict({"name": "c", "fields": [{"name": "x", "type": "float"}]})
+        check = DistributionCheck("c", schema, {})
+        for i in range(50):
+            check.observe(build_context(schema, i, {"x": float(i % 3)}))
+        check.results()
+        self.assertNotIsInstance(check.new_profiles["x"], CategoryProfile)  # few values, but a float: numeric

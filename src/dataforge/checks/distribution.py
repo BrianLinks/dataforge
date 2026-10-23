@@ -103,6 +103,7 @@ def ks_statistic(profile: Profile, values: list[float]) -> float:
 OTHER = "__other__"
 MAX_CATEGORIES = 50
 TRACK_CAP = 500
+LOW_CARDINALITY = 20  # integer columns with at most this many distinct values are treated as categories
 
 
 @dataclass(frozen=True)
@@ -170,7 +171,9 @@ class DistributionCheck:
         self.psi_alert = psi_alert
         self.rng = random.Random(seed)
         self.reservoirs: dict[str, list[float]] = {c: [] for c in self.columns if self.kinds[c] == "numeric"}
-        self.counts: dict[str, dict[str, int]] = {c: {} for c in self.columns if self.kinds[c] == "categorical"}
+        self.integer_cols = {c for c in self.columns if schema.field(c).type == "integer"}
+        self.counts: dict[str, dict[str, int]] = {
+            c: {} for c in self.columns if self.kinds[c] == "categorical" or c in self.integer_cols}
         self.seen = {c: 0 for c in self.columns}
         self.new_profiles: dict[str, AnyProfile] = {}
 
@@ -180,11 +183,12 @@ class DistributionCheck:
             if value is None:
                 continue
             self.seen[col] += 1
-            if self.kinds[col] == "categorical":
+            if col in self.counts:  # category columns, and integer columns that may turn out to be codes
                 bucket = self.counts[col]
                 key = str(value) if str(value) in bucket or len(bucket) < TRACK_CAP else OTHER
                 bucket[key] = bucket.get(key, 0) + 1
-                continue
+                if self.kinds[col] == "categorical":
+                    continue
             pool = self.reservoirs[col]
             if len(pool) < SAMPLE_CAP:
                 pool.append(float(value))
@@ -192,6 +196,11 @@ class DistributionCheck:
                 j = self.rng.randrange(self.seen[col])
                 if j < SAMPLE_CAP:
                     pool[j] = float(value)
+
+    def _looks_like_codes(self, col: str) -> bool:
+        """An integer column with few distinct values (status codes, ratings, flags) is categorical."""
+        counts = self.counts.get(col, {})
+        return col in self.integer_cols and OTHER not in counts and 0 < len(counts) <= LOW_CARDINALITY
 
     def results(self) -> list[MetricResult]:
         out = []
@@ -201,10 +210,13 @@ class DistributionCheck:
                 out.append(MetricResult(mid, "distribution", col, 0, 0, True, None, "no values"))
                 continue
             baseline = self.baselines.get(col)
-            categorical = self.kinds[col] == "categorical"
-            if baseline is None or isinstance(baseline, CategoryProfile) != categorical:
-                # No baseline yet, or the column changed kind: start a fresh one.
-                self.new_profiles[col] = (build_category_profile(self.counts[col]) if categorical
+            wants_categories = self.kinds[col] == "categorical"
+            # A baseline of either kind is valid for integer columns; anything else must match the column's kind.
+            usable = baseline is not None and (col in self.integer_cols
+                                               or isinstance(baseline, CategoryProfile) == wants_categories)
+            if not usable:
+                as_categories = wants_categories or self._looks_like_codes(col)
+                self.new_profiles[col] = (build_category_profile(self.counts[col]) if as_categories
                                           else build_profile(self.reservoirs[col]))
                 out.append(MetricResult(mid, "distribution", col, self.seen[col], 0, True, 0.0,
                                         "baseline established from this run"))
@@ -213,9 +225,11 @@ class DistributionCheck:
                 score = category_psi(baseline, self.counts[col])
                 detail = f"PSI={score:.3f} over {len(baseline.categories)} categories (alert > {self.psi_alert})"
             else:
+                assert baseline is not None
                 sample = self.reservoirs[col]
                 score = psi(baseline, sample)
                 detail = f"PSI={score:.3f} KS={ks_statistic(baseline, sample):.3f} (alert > {self.psi_alert})"
             drifted = score > self.psi_alert
-            out.append(MetricResult(mid, "distribution", col, 1, 1 if drifted else 0, not drifted, score, detail))
+            out.append(MetricResult(mid, "distribution", col, 1, 1 if drifted else 0, not drifted, score, detail,
+                                    covers=(col,)))
         return out
