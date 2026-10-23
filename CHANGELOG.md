@@ -2,6 +2,7 @@
 
 ## [0.2.0] - 2026-10-20
 ### Added
+- Per-group freshness (`freshness.group_by`) and an IoT example with exact planted defects.
 - `profile` and `infer-schema` commands backed by a streaming column profiler, with tolerant
   type inference (`--strict-types` to disable).
 - Categorical drift (PSI) for enum string columns, persisted alongside numeric baselines.
@@ -20,6 +21,7 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- Dataset-level findings (such as a stale device) now name the offending value instead of "row 0".
 - Hostile input found by new fuzz tests: wrong-typed values in schemas (`pattern`, `enum`),
   pipelines (`op`, `expr`), notifications (`on`) and config (`database`, `format`, `delimiter`)
   now give clear errors instead of `TypeError`; null bytes in paths are rejected; rule functions

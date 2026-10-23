@@ -25,7 +25,7 @@ their path, e.g. `config.datasets[0].freshness: expected {column, max_age_hours}
 | `chunk_size` | `5000` | records per processing batch |
 | `completeness.max_null_rate` | `0.2` | tolerated null share for **nullable** columns; required columns tolerate none |
 | `validity.max_failure_rate` | `0.0` | tolerated share of invalid values per column |
-| `freshness` | none | `{"column": "created_at", "max_age_hours": 24}`; column must be a date or datetime |
+| `freshness` | none | `{"column": "created_at", "max_age_hours": 24}`; column must be a date or datetime. Optional `group_by` (a column, e.g. a device id) tests each group's newest record separately, and `max_stale_rate` (default 0) tolerates that share of stale groups |
 | `distribution.columns` | numeric columns + enum string columns | columns to drift-check; may name any numeric or string column |
 | `distribution.psi_alert` | `0.2` | PSI above this is drift |
 | `rules` | `{}` | extra `{name: expression}` rules (see below), added to the schema's own rules |

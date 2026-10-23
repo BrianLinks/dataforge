@@ -11,7 +11,7 @@ from dataforge.checks import (
     CompletenessCheck, DistributionCheck, FreshnessCheck, MetricResult, RuleCheck,
     UniquenessCheck, ValidityCheck, build_context, schema_conformance,
 )
-from dataforge.checks.base import Check
+from dataforge.checks.base import Check, Violation
 from dataforge.checks.distribution import AnyProfile
 from dataforge.checks.referential import ReferenceCheck, load_reference_keys
 from dataforge.config import DatasetConfig
@@ -155,11 +155,16 @@ def _execute(cfg: DatasetConfig, store: Store, now: datetime) -> tuple[
     return metrics, source.rows_read, source.rows_quarantined, new_profiles, errors
 
 
+def _where(v: Violation) -> str:
+    """Row-level findings point at a row; dataset-level ones (row 0) name the offending value."""
+    return f"row {v.row}" if v.row else (v.value or v.column)
+
+
 def explain(outcome: RunOutcome) -> list[str]:
     """Plain-language findings for every unhealthy metric."""
     lines = []
     for m in outcome.unhealthy:
-        sample = "; ".join(f"row {v.row}: {v.message}" for v in m.violations[:3])
+        sample = "; ".join(f"{_where(v)}: {v.message}" for v in m.violations[:3])
         lines.append(f"[{m.family}] {m.column}: {m.detail}" + (f" — e.g. {sample}" if sample else ""))
     return lines
 

@@ -1,0 +1,8 @@
+{
+  "name": "devices", "version": 1, "primary_key": ["device_id"],
+  "fields": [
+    {"name": "device_id", "type": "string", "nullable": false, "unique": true},
+    {"name": "site", "type": "string", "nullable": false, "enum": ["nairobi", "mombasa", "kisumu"]},
+    {"name": "model", "type": "string", "nullable": false, "enum": ["th-100", "th-200"]}
+  ]
+}

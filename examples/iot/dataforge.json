@@ -1,0 +1,15 @@
+{
+  "database": ".dataforge/iot.db",
+  "output_dir": "out",
+  "notifications": [{"file": "out/events.jsonl"}],
+  "datasets": [
+    {"name": "devices", "path": "data/devices.csv", "schema": "schemas/devices.json"},
+    {
+      "name": "readings", "path": "data/readings.jsonl", "schema": "schemas/readings.json",
+      "freshness": {"column": "ts", "max_age_hours": 24, "group_by": "device_id"},
+      "completeness": {"max_null_rate": 0.0},
+      "distribution": {"columns": ["temperature", "humidity", "status"]},
+      "references": [{"column": "device_id", "path": "data/devices.csv", "key": "device_id"}]
+    }
+  ]
+}

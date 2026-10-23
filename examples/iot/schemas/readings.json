@@ -1,0 +1,12 @@
+{
+  "name": "readings", "version": 1, "primary_key": ["device_id", "ts"],
+  "fields": [
+    {"name": "device_id", "type": "string", "nullable": false},
+    {"name": "ts", "type": "datetime", "nullable": false},
+    {"name": "temperature", "type": "float", "nullable": false, "min": -40, "max": 85},
+    {"name": "humidity", "type": "float", "min": 0, "max": 100},
+    {"name": "battery", "type": "float", "nullable": false, "min": 0, "max": 100},
+    {"name": "status", "type": "string", "nullable": false, "enum": ["ok", "low_battery", "fault"]}
+  ],
+  "rules": ["status != 'low_battery' or battery < 20"]
+}

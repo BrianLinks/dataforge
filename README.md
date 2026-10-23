@@ -38,8 +38,9 @@ and configuration); add `--force` to record another run.
 
 ## Worked example
 
-`examples/retail/` is a three-table project (customers, orders, payments) with planted defects
-and a walkthrough: see `examples/retail/README.md`.
+Two projects with planted defects and walkthroughs: `examples/retail/` (customers, orders, payments:
+references, rules, uniqueness) and `examples/iot/` (sensor readings: per-device freshness, composite
+keys, JSONL input).
 
 ## What it checks
 
@@ -49,7 +50,7 @@ and a walkthrough: see `examples/retail/README.md`.
 | Uniqueness | duplicate values in `unique` fields and primary keys |
 | Validity | type coercion, ranges, lengths, regex, enums, plus source-vs-schema column agreement |
 | Distributions | PSI and KS drift for numeric columns, PSI for categorical (enum) columns, against a baseline stored from the first run |
-| Pipeline reliability | freshness of a timestamp column against a maximum age, plus run success |
+| Pipeline reliability | freshness of a timestamp column against a maximum age (optionally per group, e.g. per device), plus run success |
 | Referential | values missing from another dataset's key column (counted under validity) |
 | Custom | cross-field rules written in a small safe expression language |
 
