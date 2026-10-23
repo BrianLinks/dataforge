@@ -64,7 +64,9 @@ def build_checks(cfg: DatasetConfig, store: Store, now: datetime) -> list[Check]
                                      ref["max_failure_rate"]))
     if cfg.freshness:
         checks.append(FreshnessCheck(cfg.name, schema, cfg.freshness["column"],
-                                     cfg.freshness["max_age_hours"], now))
+                                     cfg.freshness["max_age_hours"], now,
+                                     group_by=cfg.freshness.get("group_by"),
+                                     max_stale_rate=cfg.freshness.get("max_stale_rate", 0.0)))
     rules = {f"rule_{i}": src for i, src in enumerate(schema.rules, 1)}
     rules.update(cfg.rules)
     if rules:

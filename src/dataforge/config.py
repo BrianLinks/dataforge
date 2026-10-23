@@ -125,11 +125,18 @@ def _parse_dataset(i: int, raw: Any, base: Path) -> DatasetConfig:
         raise ConfigError(f"{where}.schema: file not found: {raw['schema']}") from None
     freshness = raw.get("freshness")
     if freshness is not None:
-        if not isinstance(freshness, dict) or set(freshness) != {"column", "max_age_hours"}:
-            raise ConfigError(f"{where}.freshness: expected {{column, max_age_hours}}")
+        allowed = {"column", "max_age_hours", "group_by", "max_stale_rate"}
+        if (not isinstance(freshness, dict) or not {"column", "max_age_hours"} <= set(freshness)
+                or set(freshness) - allowed):
+            raise ConfigError(f"{where}.freshness: expected {{column, max_age_hours}} plus optional "
+                              "group_by, max_stale_rate")
         if freshness["column"] not in schema.field_names:
             raise ConfigError(f"{where}.freshness.column: unknown field {freshness['column']!r}")
         _num(f"{where}.freshness.max_age_hours", freshness["max_age_hours"], 0, 1e6)
+        if "group_by" in freshness and freshness["group_by"] not in schema.field_names:
+            raise ConfigError(f"{where}.freshness.group_by: unknown field {freshness['group_by']!r}")
+        if "max_stale_rate" in freshness:
+            _num(f"{where}.freshness.max_stale_rate", freshness["max_stale_rate"], 0, 1)
     dist = raw.get("distribution", {})
     if not isinstance(dist, dict) or set(dist) - {"columns", "psi_alert"}:
         raise ConfigError(f"{where}.distribution: allowed keys are columns, psi_alert")
