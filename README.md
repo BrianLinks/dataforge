@@ -85,8 +85,10 @@ python -m dataforge export demo/dataforge.json --format csv --out metrics.csv
 python -m dataforge export demo/dataforge.json                  # full JSON: summary, latest metrics, issues
 ```
 
-`watch` uses file size and modification time as a cheap change signal; the content-hash run id
-still prevents a duplicate run when a file is touched but unchanged.
+`watch` fingerprints each file by modification time, size and a content digest (the whole file up to
+8 MB, otherwise its first and last 64 KB), because timestamps alone can hide an edit on filesystems with
+coarse granularity. The content-hash run id still prevents a duplicate run when a file is touched but
+unchanged.
 
 ## Notifications
 

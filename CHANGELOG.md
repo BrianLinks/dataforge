@@ -24,6 +24,8 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- `watch` could miss an edit on filesystems with coarse timestamps (found by running the tests on Windows);
+  file fingerprints now include a content digest.
 - A test leaked an open pipe handle (matters on Windows); the suite now passes with ResourceWarning as an error.
 - Integer columns with few distinct values (HTTP status codes, ratings) are now drift-checked as categories;
   a jump from 1% to 18% 5xx responses scored below the alert threshold under numeric PSI.

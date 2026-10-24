@@ -5,6 +5,7 @@ sure a touched-but-identical file never produces a duplicate run.
 """
 from __future__ import annotations
 
+import hashlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -16,15 +17,38 @@ from dataforge.engine import RunOutcome, run_dataset
 from dataforge.notify import Notifier
 from dataforge.store import Store
 
-Signature = tuple[int, int] | None
+Signature = tuple[int, int, str] | None
+FULL_HASH_LIMIT = 8 * 1024 * 1024   # files up to this size are hashed completely on every poll
+EDGE_BYTES = 64 * 1024              # larger files: hash the first and last EDGE_BYTES
 
 
 def signature(path: Path) -> Signature:
+    """Cheap change fingerprint: ``(mtime_ns, size, content digest)``.
+
+    Timestamps alone are not enough: filesystems store them at different granularities (NTFS 100 ns,
+    FAT 2 s, some network mounts 1 s), so two edits of the same size inside one tick look identical.
+    Small files are therefore hashed in full; for files above ``FULL_HASH_LIMIT`` the head and tail are
+    hashed, which still catches appended or truncated data (the usual way large files change). An
+    in-place edit in the untouched middle of a huge file whose size and mtime do not change would be
+    missed; the engine's content-hash run ids remain the source of truth for what actually ran.
+    """
     try:
         st = path.stat()
     except FileNotFoundError:
         return None
-    return (st.st_mtime_ns, st.st_size)
+    digest = hashlib.blake2b(digest_size=8)
+    try:
+        with open(path, "rb") as handle:
+            if st.st_size <= FULL_HASH_LIMIT:
+                while chunk := handle.read(1 << 20):
+                    digest.update(chunk)
+            else:
+                digest.update(handle.read(EDGE_BYTES))
+                handle.seek(-EDGE_BYTES, 2)
+                digest.update(handle.read(EDGE_BYTES))
+    except OSError:
+        return (st.st_mtime_ns, st.st_size, "unreadable")
+    return (st.st_mtime_ns, st.st_size, digest.hexdigest())
 
 
 def watched_paths(cfg: DatasetConfig) -> list[Path]:

@@ -18,6 +18,7 @@ from dataforge.store import Store
 from dataforge.watch import signature, watch
 
 NOW = datetime(2026, 10, 17, 9, tzinfo=timezone.utc)
+TICK = 2_000_000_000  # 2 s: coarser than any common filesystem timestamp granularity (NTFS 100 ns, FAT 2 s)
 
 
 class Base(unittest.TestCase):
@@ -37,6 +38,40 @@ class WatchTests(Base):
         self.assertIsNotNone(signature(self.cfg.path))
         self.assertIsNone(signature(self.dir / "absent"))
 
+    def test_same_size_edit_with_identical_mtime_is_detected(self):
+        """Coarse filesystem timestamps must not hide an edit (this failed on Windows before)."""
+        path = self.dir / "f.bin"
+        path.write_bytes(b"aaaaaaaa")
+        os.utime(path, ns=(10**18, 10**18))
+        before = signature(path)
+        path.write_bytes(b"bbbbbbbb")                 # same size, different content
+        os.utime(path, ns=(10**18, 10**18))           # ...and the timestamp is restored exactly
+        after = signature(path)
+        self.assertEqual(before[:2], after[:2])       # mtime and size cannot tell them apart
+        self.assertNotEqual(before, after)            # the content digest can
+
+    def test_large_files_are_fingerprinted_by_head_and_tail(self):
+        import dataforge.watch as w
+        old_limit, old_edge = w.FULL_HASH_LIMIT, w.EDGE_BYTES
+        w.FULL_HASH_LIMIT, w.EDGE_BYTES = 100, 10
+        self.addCleanup(setattr, w, "FULL_HASH_LIMIT", old_limit)
+        self.addCleanup(setattr, w, "EDGE_BYTES", old_edge)
+        path = self.dir / "big.bin"
+        body = bytearray(b"x" * 1000)
+        path.write_bytes(bytes(body))
+        os.utime(path, ns=(10**18, 10**18))
+        base = signature(path)
+        for label, index in (("head", 3), ("tail", 997)):
+            edited = bytearray(body)
+            edited[index] = ord("y")
+            path.write_bytes(bytes(edited))
+            os.utime(path, ns=(10**18, 10**18))
+            self.assertNotEqual(signature(path), base, f"{label} edit was missed")
+
+    def test_unreadable_file_still_gets_a_signature(self):
+        sig = signature(self.dir)  # a directory: stat works, open fails
+        self.assertEqual(sig[2], "unreadable")
+
     def test_runs_first_then_only_on_change(self):
         polls = itertools.count(1)
 
@@ -44,7 +79,7 @@ class WatchTests(Base):
             n = next(polls)
             if n == 2:
                 write_csv_file(self.cfg.path, GenSpec(rows=200, seed=9, null_rate=0, invalid_rate=0, duplicate_rate=0))
-                os.utime(self.cfg.path, ns=(10**18, 10**18 + n))  # force a distinct mtime
+                os.utime(self.cfg.path, ns=(10**18, 10**18 + n * TICK))  # a distinct mtime on any filesystem
 
         events = watch(self.proj, self.store, interval=0, cycles=4, sleep=mutate_after_two_polls, clock=lambda: NOW)
         self.assertEqual([(e.cycle, e.outcome.status) for e in events], [(1, "success"), (3, "success")])
@@ -55,7 +90,7 @@ class WatchTests(Base):
 
         def touch(seconds):
             n = next(ticks)
-            os.utime(self.cfg.path, ns=(10**18 + n, 10**18 + n))
+            os.utime(self.cfg.path, ns=(10**18 + n * TICK, 10**18 + n * TICK))
 
         events = watch(self.proj, self.store, interval=0, cycles=3, sleep=touch, clock=lambda: NOW)
         self.assertEqual([e.outcome.status for e in events], ["success", "skipped", "skipped"])
