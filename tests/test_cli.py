@@ -178,5 +178,6 @@ class PipeTests(unittest.TestCase):
             proc.stdout.readline()
             proc.stdout.close()  # reader goes away mid-output
             err = proc.stderr.read().decode()
+            proc.stderr.close()
             self.assertEqual(proc.wait(), 0)
             self.assertNotIn("Traceback", err)

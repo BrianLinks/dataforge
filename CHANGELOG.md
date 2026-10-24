@@ -2,6 +2,8 @@
 
 ## [0.2.0] - 2026-10-20
 ### Added
+- Differential tests: every check family compared against independent naive references on random data,
+  plus CSV-on-disk runs with tiny chunks compared against in-memory runs.
 - Weblogs example: a schema-less onboarding walkthrough, tested end to end.
 - Per-group freshness (`freshness.group_by`) and an IoT example with exact planted defects.
 - `profile` and `infer-schema` commands backed by a streaming column profiler, with tolerant
@@ -22,6 +24,7 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- A test leaked an open pipe handle (matters on Windows); the suite now passes with ResourceWarning as an error.
 - Integer columns with few distinct values (HTTP status codes, ratings) are now drift-checked as categories;
   a jump from 1% to 18% 5xx responses scored below the alert threshold under numeric PSI.
 - Dataset-level findings (such as a stale device) now name the offending value instead of "row 0".

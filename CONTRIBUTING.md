@@ -60,6 +60,14 @@ FUZZ_SEED_OFFSET=100 FUZZ_SCALE=4 make test     # different seeds, 4x iterations
 When it finds a crash, fix the cause at its source, add a targeted regression test, and keep the
 fuzz test as is.
 
+## Differential tests
+
+`tests/test_differential.py` checks the real checks against short, independently written reference
+implementations (plain loops and `Counter`s) on thousands of random datasets with nulls, junk and
+boundary values, and compares CSV-on-disk runs with tiny chunk sizes against feeding the same rows
+directly. When you change a check's semantics, update the reference deliberately; a mismatch means
+either a bug or an undocumented behaviour change. It honours `FUZZ_SEED_OFFSET` and `FUZZ_SCALE`.
+
 ## Commits
 
 Small, real steps with conventional prefixes (`feat`, `fix`, `perf`, `test`, `docs`, `refactor`,
