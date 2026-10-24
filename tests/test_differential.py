@@ -12,8 +12,8 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from dataforge.checks import (
-    CompletenessCheck, FreshnessCheck, RuleCheck, UniquenessCheck, ValidityCheck, build_context,
-    build_category_profile, category_psi,
+    CompletenessCheck, FreshnessCheck, RuleCheck, UniquenessCheck, ValidityCheck, build_category_profile,
+    build_context, category_psi,
 )
 from dataforge.schema import Schema
 
