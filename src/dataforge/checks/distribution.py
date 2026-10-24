@@ -79,7 +79,7 @@ def psi(profile: Profile, values: list[float]) -> float:
         return 0.0
     actual = _proportions(values, profile.edges)
     score = 0.0
-    for e, a in zip(profile.proportions, actual):
+    for e, a in zip(profile.proportions, actual, strict=True):
         e, a = max(e, EPS), max(a, EPS)
         score += (a - e) * math.log(a / e)
     return score

@@ -150,7 +150,7 @@ def _read_csv(src: Source, delimiter: str | None) -> Iterator[Record]:
             if len(fields) != width:
                 yield Quarantined(index, f"expected {width} columns, found {len(fields)}", delim.join(fields))
                 continue
-            yield Row(index, dict(zip(header, fields)))
+            yield Row(index, dict(zip(header, fields, strict=True)))
 
 
 def _read_jsonl(src: Source) -> Iterator[Record]:

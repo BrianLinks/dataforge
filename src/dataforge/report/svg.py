@@ -67,7 +67,7 @@ def line_chart(series: dict[str, Sequence[tuple[str, float]]], *, width: int = 4
             path = "M" + " L".join(f"{_f(x)} {_f(y)}" for x, y in coords)
             parts.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="1.6">'
                          f"<title>{escape(name)}</title></path>")
-        for (x, y), (xl, v) in zip(coords, pts):
+        for (x, y), (xl, v) in zip(coords, pts, strict=True):
             tip = f"{name} {xl}: {v * 100:.0f}%" if percent else f"{name} {xl}: {v:g}"
             parts.append(f'<circle cx="{_f(x)}" cy="{_f(y)}" r="2" fill="{colour}">'
                          f"<title>{escape(tip)}</title></circle>")
