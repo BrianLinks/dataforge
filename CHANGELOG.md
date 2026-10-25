@@ -20,6 +20,7 @@
 - Seeded fuzz tests for parsers, rule evaluation, the engine and the pipeline runner.
 
 ### Changed
+- Supported Python narrowed to 3.12+ (the versions actually exercised: 3.12 and 3.14); 3.10 is end-of-life.
 - Core checks are ~1.8x faster (table-driven coercion, precompiled constraints); pipeline
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
