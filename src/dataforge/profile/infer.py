@@ -53,10 +53,9 @@ def _infer_field(fname: str, col: ColumnProfile, bounds: bool, min_share: float)
             spec["enum"] = sorted(v for v, _ in _all_values(col))
         if col.max_length is not None and bounds:
             spec["max_length"] = col.max_length
-    if bounds and ftype in ("integer", "float") and col.minimum is not None:
-        spec["min"], spec["max"] = col.minimum, col.maximum
-        if ftype == "integer":
-            spec["min"], spec["max"] = int(col.minimum), int(col.maximum)
+    if bounds and ftype in ("integer", "float") and col.minimum is not None and col.maximum is not None:
+        low, high = col.minimum, col.maximum
+        spec["min"], spec["max"] = (int(low), int(high)) if ftype == "integer" else (low, high)
     return spec
 
 

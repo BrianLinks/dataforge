@@ -69,9 +69,9 @@ def _tightened(key: str, a: Any, b: Any) -> bool:
         return False
     try:
         if key in ("min", "min_length"):
-            return b > a
+            return bool(b > a)
         if key in ("max", "max_length"):
-            return b < a
+            return bool(b < a)
         if key == "enum":
             return not set(a) <= set(b)
     except TypeError:

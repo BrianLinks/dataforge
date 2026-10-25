@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.errors import PipelineError
-from dataforge.fsutil import atomic_write_text
+from dataforge.fsutil import atomic_write_text, read_text_strict
 from dataforge.ingest import Row, chunked, file_sha256, open_source
 from dataforge.pipeline.steps import Step, StepStats, build_step
 from dataforge.store import stable_hash
@@ -65,10 +65,9 @@ def parse_pipeline(raw: Any) -> Pipeline:
 
 
 def load_pipeline(path: str | Path) -> Pipeline:
+    text = read_text_strict(path, PipelineError, "pipeline file")
     try:
-        return parse_pipeline(json.loads(Path(path).read_text(encoding="utf-8")))
-    except FileNotFoundError:
-        raise PipelineError(f"pipeline file not found: {path}") from None
+        return parse_pipeline(json.loads(text))
     except json.JSONDecodeError as exc:
         raise PipelineError(f"{path}: invalid JSON ({exc})") from exc
 

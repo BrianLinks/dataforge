@@ -12,8 +12,8 @@ from dataforge import __version__
 from dataforge.compare import compare_sources, summarize
 from dataforge.config import ProjectConfig, load_project
 from dataforge.engine import explain, iso, run_dataset
-from dataforge.errors import ConfigError, DataForgeError
-from dataforge.fsutil import atomic_write_text
+from dataforge.errors import ConfigError, DataForgeError, SchemaError
+from dataforge.fsutil import atomic_write_text, read_text_strict
 from dataforge.gen import GenSpec, write_project
 from dataforge.issues import assign, comment, list_issues, resolve
 from dataforge.notify import Notifier
@@ -118,8 +118,8 @@ def cmd_issues(args: argparse.Namespace) -> int:
 
 
 def cmd_diff_schema(args: argparse.Namespace) -> int:
-    old = Schema.from_json(Path(args.old).read_text(encoding="utf-8"))
-    new = Schema.from_json(Path(args.new).read_text(encoding="utf-8"))
+    old = Schema.from_json(read_text_strict(args.old, SchemaError, "schema file"))
+    new = Schema.from_json(read_text_strict(args.new, SchemaError, "schema file"))
     changes = diff_schemas(old, new)
     for c in changes:
         print(c)
@@ -371,13 +371,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    except BrokenPipeError:
+    except BrokenPipeError:  # must precede the generic OSError handler below
         # The reader (e.g. ``| head``) closed early. Point stdout at devnull so interpreter
         # shutdown does not raise a second error while flushing.
         import os
 
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
+    except OSError as exc:  # safety net: a clean message instead of a traceback
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

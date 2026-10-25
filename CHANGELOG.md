@@ -24,6 +24,9 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- Any OS-level failure reading a user-supplied file (directory instead of file, a name Windows rejects,
+  invalid UTF-8, missing permissions) is now a clean error with a message and exit code 2, not a traceback;
+  found by the config fuzz test on Windows.
 - Oversized CSV fields (`csv.Error`) and pathologically nested JSON (`RecursionError`) now give clean
   ingest errors or quarantined records instead of escaping as raw exceptions.
 - Import blocks and a handful of lint findings brought in line with ruff/mypy strict (found by running them

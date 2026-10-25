@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.errors import ConfigError
+from dataforge.fsutil import read_text_strict
 from dataforge.ingest import FORMATS, safe_path
 from dataforge.notify import parse_notifications
 from dataforge.schema import Schema
@@ -62,10 +63,9 @@ class ProjectConfig:
 
 def load_project(path: str | Path) -> ProjectConfig:
     cfg_path = Path(path)
+    text = read_text_strict(cfg_path, ConfigError, "config file")
     try:
-        raw = json.loads(cfg_path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise ConfigError(f"config file not found: {cfg_path}") from None
+        raw = json.loads(text)
     except json.JSONDecodeError as exc:
         raise ConfigError(f"{cfg_path}: invalid JSON ({exc})") from exc
     return parse_project(raw, cfg_path.resolve().parent)
@@ -119,10 +119,8 @@ def _parse_dataset(i: int, raw: Any, base: Path) -> DatasetConfig:
     if delim is not None and (not isinstance(delim, str) or len(delim) != 1):
         raise ConfigError(f"{where}.delimiter: expected a single character")
     schema_path = safe_path(base, raw["schema"])
-    try:
-        schema = Schema.from_json(schema_path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise ConfigError(f"{where}.schema: file not found: {raw['schema']}") from None
+    schema = Schema.from_json(
+        read_text_strict(schema_path, ConfigError, f"{where}.schema: file", shown=raw["schema"]))
     freshness = raw.get("freshness")
     if freshness is not None:
         allowed = {"column", "max_age_hours", "group_by", "max_stale_rate"}

@@ -34,7 +34,7 @@ def signature(path: Path) -> Signature:
     """
     try:
         st = path.stat()
-    except FileNotFoundError:
+    except OSError:  # missing, or a name the OS rejects (e.g. reserved characters on Windows)
         return None
     digest = hashlib.blake2b(digest_size=8)
     try:

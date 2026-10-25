@@ -141,8 +141,10 @@ class ExportTests(Base):
         self.assertEqual(export_json(self.store), export_json(self.store))
 
     def test_empty_store(self):
-        self.assertEqual(json.loads(export_json(Store()))["metrics"], [])
-        self.assertEqual(export_metrics_csv(Store()).strip(), ",".join(
+        with Store() as empty:
+            self.assertEqual(json.loads(export_json(empty))["metrics"], [])
+            header = export_metrics_csv(empty).strip()
+        self.assertEqual(header, ",".join(
             ["dataset", "run_id", "started_at", "metric_id", "family", "column", "total", "failures",
              "healthy", "value", "detail"]))
 

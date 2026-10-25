@@ -4,6 +4,7 @@ import os
 import random
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 
 from dataforge.checks.dsl import compile_rule
@@ -102,7 +103,7 @@ class FuzzTests(unittest.TestCase):
                            {"name": "b", "type": "string", "pattern": "x+", "enum": ["x"], "min_length": 1}]}
         rng = random.Random(5 + SEED_OFFSET)
         for _ in range(1500 * SCALE):
-            self.expect_clean(lambda m=mutate_json(rng, base): Schema.from_dict(m), "schema")
+            self.expect_clean(partial(Schema.from_dict, mutate_json(rng, base)), "schema")
 
     def test_pipeline_parser_on_mutated_pipelines(self):
         base = {"name": "p", "steps": [{"op": "trim", "columns": ["a"]}, {"op": "rename", "mapping": {"a": "b"}},
@@ -111,13 +112,13 @@ class FuzzTests(unittest.TestCase):
                                        {"op": "derive", "column": "c", "expr": "a + 1"}]}
         rng = random.Random(6 + SEED_OFFSET)
         for _ in range(1500 * SCALE):
-            self.expect_clean(lambda m=mutate_json(rng, base): parse_pipeline(m), "pipeline")
+            self.expect_clean(partial(parse_pipeline, mutate_json(rng, base)), "pipeline")
 
     def test_notification_parser_on_mutated_input(self):
         base = [{"on": ["run_failed"], "file": "e.jsonl"}, {"command": ["echo", "x"]}]
         rng = random.Random(7 + SEED_OFFSET)
         for _ in range(1000 * SCALE):
-            self.expect_clean(lambda m=mutate_json(rng, base): parse_notifications(m, self.dir), "notifications")
+            self.expect_clean(partial(parse_notifications, mutate_json(rng, base), self.dir), "notifications")
 
     def test_project_config_on_mutated_configs(self):
         schema = {"name": "t", "fields": [{"name": "a", "type": "integer"}, {"name": "ts", "type": "datetime"}]}
@@ -132,7 +133,7 @@ class FuzzTests(unittest.TestCase):
                               "references": [{"column": "a", "path": "d.csv", "key": "a"}]}]}
         rng = random.Random(8 + SEED_OFFSET)
         for _ in range(1500 * SCALE):
-            self.expect_clean(lambda m=mutate_json(rng, base): parse_project(m, self.dir), "config")
+            self.expect_clean(partial(parse_project, mutate_json(rng, base), self.dir), "config")
 
 
 if __name__ == "__main__":

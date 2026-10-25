@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,7 +63,15 @@ class GateTests(unittest.TestCase):
         with self.patched():
             self.assertEqual(self.rc.check_links()[0], "PASS")
 
+    def quiet(self):
+        """Run main() against a throwaway report file with its console output discarded."""
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(self.rc, "REPORT_PATH", self.root / "report.txt"))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.addCleanup(stack.close)
+
     def test_main_exit_codes(self):
+        self.quiet()
         fake = {"a": lambda: ("PASS", "ok"), "b": lambda: ("SKIP", "tool missing")}
         with mock.patch.dict(self.rc.CHECKS, fake, clear=True):
             self.assertEqual(self.rc.main([]), 0)                  # a skip alone does not fail...
@@ -70,6 +80,7 @@ class GateTests(unittest.TestCase):
             self.assertEqual(self.rc.main([]), 1)
 
     def test_only_runs_selected_checks(self):
+        self.quiet()
         calls = []
         fake = {"a": lambda: calls.append("a") or ("PASS", ""), "b": lambda: calls.append("b") or ("PASS", "")}
         with mock.patch.dict(self.rc.CHECKS, fake, clear=True):
