@@ -1,6 +1,4 @@
-from dataforge.schema.coerce import (
-    COERCERS, CoerceError, check_constraints, coerce, constraint_checker, is_null,
-)
+from dataforge.schema.coerce import COERCERS, CoerceError, check_constraints, coerce, constraint_checker, is_null
 from dataforge.schema.evolution import Change, diff_schemas, is_backward_compatible
 from dataforge.schema.model import FIELD_TYPES, Field, Schema
 

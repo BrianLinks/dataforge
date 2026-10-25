@@ -37,6 +37,7 @@ class DocsExamplesTests(unittest.TestCase):
 
     def test_pipeline_example_parses_and_runs(self):
         import tempfile
+
         from dataforge.pipeline import parse_pipeline, run_pipeline
         pipe = next(b for b in self.blocks() if "steps" in b)
         with tempfile.TemporaryDirectory() as t:

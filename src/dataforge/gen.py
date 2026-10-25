@@ -74,7 +74,7 @@ def _corrupt(rng: random.Random, row: dict[str, object], spec: GenSpec) -> None:
     if rng.random() < spec.invalid_rate:
         kind = rng.choice(("neg_amount", "bad_email", "bad_status", "text_amount", "time_travel"))
         if kind == "neg_amount":
-            row["amount"] = -abs(float(row["amount"] or 1))
+            row["amount"] = -abs(float(str(row["amount"] or 1)))
         elif kind == "bad_email":
             row["email"] = "not-an-email"
         elif kind == "bad_status":

@@ -144,7 +144,8 @@ class Store:
         return dict(row) if row else None
 
     def runs(self, dataset: str | None = None) -> list[dict[str, Any]]:
-        sql, args = "SELECT * FROM runs", ()
+        sql = "SELECT * FROM runs"
+        args: tuple[str, ...] = ()
         if dataset:
             sql, args = sql + " WHERE dataset = ?", (dataset,)
         return [dict(r) for r in self.conn.execute(sql + " ORDER BY started_at, run_id", args)]

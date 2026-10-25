@@ -1,11 +1,15 @@
-from dataforge.checks.base import (
-    FAMILIES, Check, MetricResult, RowContext, Violation, build_context,
-)
+from dataforge.checks.base import FAMILIES, Check, MetricResult, RowContext, Violation, build_context
 from dataforge.checks.completeness import CompletenessCheck
 from dataforge.checks.custom import RuleCheck
 from dataforge.checks.distribution import (
-    CategoryProfile, DistributionCheck, Profile, build_category_profile, build_profile,
-    category_psi, ks_statistic, psi,
+    CategoryProfile,
+    DistributionCheck,
+    Profile,
+    build_category_profile,
+    build_profile,
+    category_psi,
+    ks_statistic,
+    psi,
 )
 from dataforge.checks.dsl import Rule, compile_rule
 from dataforge.checks.freshness import FreshnessCheck

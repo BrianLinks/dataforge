@@ -8,9 +8,7 @@ from pathlib import Path
 from dataforge.checks import CompletenessCheck, UniquenessCheck, ValidityCheck, build_context
 from dataforge.gen import GenSpec, write_csv_file
 from dataforge.ingest import open_source
-from dataforge.profile import (
-    ColumnAccumulator, detect_type, infer_schema, merge_types, profile_source, safe_name,
-)
+from dataforge.profile import ColumnAccumulator, detect_type, infer_schema, merge_types, profile_source, safe_name
 from tests.props import forall
 
 

@@ -3,8 +3,17 @@ import unittest
 from datetime import datetime, timezone
 
 from dataforge.checks import (
-    CompletenessCheck, DistributionCheck, FreshnessCheck, RuleCheck, UniquenessCheck,
-    ValidityCheck, build_context, build_profile, ks_statistic, psi, schema_conformance,
+    CompletenessCheck,
+    DistributionCheck,
+    FreshnessCheck,
+    RuleCheck,
+    UniquenessCheck,
+    ValidityCheck,
+    build_context,
+    build_profile,
+    ks_statistic,
+    psi,
+    schema_conformance,
 )
 from dataforge.schema import Schema
 from tests.props import forall

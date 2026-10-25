@@ -61,7 +61,9 @@ def _title(m: MetricResult) -> str:
 
 
 def list_issues(store: Store, status: str | None = None, dataset: str | None = None) -> list[dict[str, Any]]:
-    sql, args, where = "SELECT * FROM issues", [], []
+    sql = "SELECT * FROM issues"
+    args: list[str] = []
+    where: list[str] = []
     if status:
         where.append("status = ?")
         args.append(status)

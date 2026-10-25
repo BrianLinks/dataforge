@@ -99,6 +99,28 @@ class JsonTests(IngestBase):
         self.assertEqual(list(open_source(self.write("f.json", "[]")).rows()), [])
 
 
+class HostileInputTests(IngestBase):
+    def test_oversized_csv_field_is_a_clean_error(self):
+        import csv as _csv
+        size = _csv.field_size_limit() + 10
+        p = self.write("big.csv", "a,b\n1," + "x" * size + "\n")
+        with self.assertRaisesRegex(IngestError, "cannot parse CSV near record 1"):
+            list(open_source(p).records())
+
+    def test_deeply_nested_jsonl_line_is_quarantined_not_a_crash(self):
+        p = self.write("deep.jsonl", '{"a": 1}\n' + "[" * 100_000 + "]" * 100_000 + '\n{"a": 2}\n')
+        src = open_source(p)
+        rows = list(src.rows())
+        self.assertEqual([r.data["a"] for r in rows], [1, 2])
+        self.assertEqual(src.rows_quarantined, 1)
+        self.assertIn("nested too deeply", src.quarantine_sample[0].reason)
+
+    def test_deeply_nested_json_array_is_a_clean_error(self):
+        p = self.write("deep.json", "[" + "[" * 100_000 + "]" * 100_000 + "]")
+        with self.assertRaises(IngestError):
+            list(open_source(p).records())
+
+
 class MiscTests(IngestBase):
     def test_safe_path(self):
         self.assertEqual(safe_path(self.dir, "x/y.csv"), (self.dir / "x/y.csv").resolve())

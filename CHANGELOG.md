@@ -24,6 +24,12 @@
   expression steps ~2.8x faster (type only referenced fields). See `docs/BENCHMARKS.md`.
 
 ### Fixed
+- Oversized CSV fields (`csv.Error`) and pathologically nested JSON (`RecursionError`) now give clean
+  ingest errors or quarantined records instead of escaping as raw exceptions.
+- Import blocks and a handful of lint findings brought in line with ruff/mypy strict (found by running them
+  on Windows with Python 3.14); `RunOutcome.issues` is always set.
+- The release gate writes a full diagnostic report, builds its packaging check from a temporary copy, and
+  works in a fresh virtual environment without setuptools.
 - `watch` could miss an edit on filesystems with coarse timestamps (found by running the tests on Windows);
   file fingerprints now include a content digest.
 - A test leaked an open pipe handle (matters on Windows); the suite now passes with ResourceWarning as an error.

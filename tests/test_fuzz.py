@@ -55,7 +55,7 @@ class FuzzTests(unittest.TestCase):
 
     def test_rule_compiler_on_junk(self):
         rng = random.Random(1 + SEED_OFFSET)
-        for i in range(1500 * SCALE):
+        for _ in range(1500 * SCALE):
             src = junk(rng, 60)
             self.expect_clean(lambda s=src: compile_rule(s), f"rule {src!r}")
 
@@ -161,11 +161,12 @@ class RuntimeFuzzTests(unittest.TestCase):
 
     def test_engine_never_crashes_on_hostile_rows(self):
         from datetime import datetime, timezone
+
         from dataforge.engine import run_dataset
         from dataforge.store import Store
         rng = random.Random(9 + SEED_OFFSET)
         with Store() as store:
-            for i in range(60 * SCALE):
+            for _ in range(60 * SCALE):
                 self.cfg.path.write_text(self.hostile(rng), encoding="utf-8", errors="replace")
                 out = run_dataset(self.cfg, store, datetime(2026, 10, 17, 9, tzinfo=timezone.utc),
                                   self.proj.output_dir, force=True)
@@ -185,7 +186,7 @@ class RuntimeFuzzTests(unittest.TestCase):
             {"op": "derive", "column": "k", "expr": "amount * 2 + len(email)"},
             {"op": "dedupe", "keys": ["order_id"]}]})
         rng = random.Random(10 + SEED_OFFSET)
-        for i in range(40 * SCALE):
+        for _ in range(40 * SCALE):
             src = self.dir / "in.csv"
             src.write_text(self.hostile(rng), encoding="utf-8", errors="replace")
             for stale in self.dir.glob("out.csv*"):

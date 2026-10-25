@@ -13,3 +13,4 @@ dist/
 out/
 examples/retail/data/
 examples/retail/out/
+release_check_report.txt

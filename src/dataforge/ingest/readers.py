@@ -143,7 +143,13 @@ def _read_csv(src: Source, delimiter: str | None) -> Iterator[Record]:
         src.columns = header
         width = len(header)
         index = 0
-        for fields in reader:
+        while True:
+            try:
+                fields = next(reader)
+            except StopIteration:
+                break
+            except csv.Error as exc:  # e.g. a field larger than csv.field_size_limit, stray NUL
+                raise IngestError(f"{src.path}: cannot parse CSV near record {index + 1}: {exc}") from exc
             if not fields:
                 continue  # fully blank line
             index += 1
@@ -166,6 +172,9 @@ def _read_jsonl(src: Source) -> Iterator[Record]:
                 obj = json.loads(text)
             except json.JSONDecodeError as exc:
                 yield Quarantined(index, f"invalid JSON: {exc.msg}", text[:200])
+                continue
+            except RecursionError:
+                yield Quarantined(index, "JSON is nested too deeply", text[:200])
                 continue
             if not isinstance(obj, dict):
                 yield Quarantined(index, "record is not an object", text[:200])
@@ -232,6 +241,8 @@ def _read_json_array(src: Source, block: int = 1 << 16) -> Iterator[Record]:
                     if eof:
                         raise IngestError(f"{src.path}: invalid JSON near record {index + 1}: {exc.msg}") from exc
                     fill()
+                except RecursionError as exc:
+                    raise IngestError(f"{src.path}: JSON near record {index + 1} is nested too deeply") from exc
             pos = end
             index += 1
             if not isinstance(obj, dict):

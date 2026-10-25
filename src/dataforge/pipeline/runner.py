@@ -194,7 +194,7 @@ class _TextWriter:
         self.raw = raw
 
     def write(self, text: str) -> int:
-        data = text.encode("utf-8")
+        data = text.encode()
         self.raw.write(data)
         return len(text)
 

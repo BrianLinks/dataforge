@@ -5,8 +5,14 @@ from datetime import date, datetime
 
 from dataforge.errors import SchemaError
 from dataforge.schema import (
-    CoerceError, Field, Schema, check_constraints, coerce, diff_schemas,
-    is_backward_compatible, is_null,
+    CoerceError,
+    Field,
+    Schema,
+    check_constraints,
+    coerce,
+    diff_schemas,
+    is_backward_compatible,
+    is_null,
 )
 from tests.props import forall
 

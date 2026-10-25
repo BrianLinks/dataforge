@@ -8,8 +8,15 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.checks import (
-    CompletenessCheck, DistributionCheck, FreshnessCheck, MetricResult, RuleCheck,
-    UniquenessCheck, ValidityCheck, build_context, schema_conformance,
+    CompletenessCheck,
+    DistributionCheck,
+    FreshnessCheck,
+    MetricResult,
+    RuleCheck,
+    UniquenessCheck,
+    ValidityCheck,
+    build_context,
+    schema_conformance,
 )
 from dataforge.checks.base import Check, Violation
 from dataforge.checks.distribution import AnyProfile
@@ -34,7 +41,7 @@ class RunOutcome:
     rows_total: int = 0
     rows_quarantined: int = 0
     metrics: list[MetricResult] = field(default_factory=list)
-    issues: SyncSummary | None = None
+    issues: SyncSummary = field(default_factory=lambda: SyncSummary(0, 0, 0))
     report_dir: Path | None = None
     error: str = ""
     notification_errors: list[str] = field(default_factory=list)

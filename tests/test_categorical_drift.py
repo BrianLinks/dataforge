@@ -3,9 +3,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from dataforge.checks import (
-    CategoryProfile, DistributionCheck, build_category_profile, build_context, category_psi,
-)
+from dataforge.checks import CategoryProfile, DistributionCheck, build_category_profile, build_context, category_psi
 from dataforge.checks.distribution import MAX_CATEGORIES, OTHER
 from dataforge.config import load_project
 from dataforge.engine import run_dataset

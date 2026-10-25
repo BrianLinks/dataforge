@@ -168,6 +168,7 @@ class PipeTests(unittest.TestCase):
         against regressions rather than proving the handler ran."""
         import subprocess
         import sys
+
         from dataforge.gen import GenSpec, write_csv_file
         with tempfile.TemporaryDirectory() as t:
             src = write_csv_file(Path(t) / "o.csv", GenSpec(rows=50))

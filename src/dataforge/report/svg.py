@@ -1,7 +1,7 @@
 """Dependency-free SVG chart primitives. Output is deterministic (fixed number formatting)."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from html import escape
 
 PALETTE = ("var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)")
@@ -21,7 +21,7 @@ def nice_max(value: float) -> float:
     return 10 * magnitude  # pragma: no cover
 
 
-def line_chart(series: dict[str, Sequence[tuple[str, float]]], *, width: int = 420, height: int = 170,
+def line_chart(series: Mapping[str, Sequence[tuple[str, float]]], *, width: int = 420, height: int = 170,
                y_max: float | None = None, percent: bool = False, title: str = "") -> str:
     """Draw one or more lines. ``series`` maps a legend name to ``(x_label, value)`` points."""
     all_points = [p for pts in series.values() for p in pts]

@@ -7,9 +7,7 @@ from typing import Any
 from dataforge.checks.base import FAMILIES
 from dataforge.issues import response_stats
 from dataforge.report.svg import hbar_chart, line_chart
-from dataforge.scoring import (
-    coverage, health_series, metric_health, reliability, tables_monitored_series,
-)
+from dataforge.scoring import coverage, health_series, metric_health, reliability, tables_monitored_series
 from dataforge.store import Store
 
 LABELS = {

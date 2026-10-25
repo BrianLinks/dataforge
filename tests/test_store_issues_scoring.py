@@ -1,12 +1,9 @@
+import sqlite3
 import unittest
 
 from dataforge.checks.base import MetricResult
-from dataforge.issues import (
-    IssueError, assign, comment, list_issues, resolve, response_stats, sync_issues,
-)
-from dataforge.scoring import (
-    coverage, health_series, metric_health, reliability, tables_monitored_series,
-)
+from dataforge.issues import IssueError, assign, comment, list_issues, resolve, response_stats, sync_issues
+from dataforge.scoring import coverage, health_series, metric_health, reliability, tables_monitored_series
 from dataforge.store import RunRecord, Store, make_run_id, stable_hash
 
 
@@ -47,7 +44,7 @@ class StoreTests(unittest.TestCase):
     def test_failed_inserts_roll_back(self):
         r = run("orders", "01")
         dup = [metric("orders", "validity", "id"), metric("orders", "validity", "id")]
-        with self.assertRaises(Exception):
+        with self.assertRaises(sqlite3.IntegrityError):
             self.store.record_run(r, dup)  # primary-key clash inside the transaction
         self.assertEqual(self.store.runs(), [])
         self.assertEqual(self.store.datasets(), [])
