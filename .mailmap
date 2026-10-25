@@ -1,5 +1,3 @@
-# The first commits were created with a placeholder author email. Replace YOUR-REAL-EMAIL below and
-# uncomment the line; `git log` and `git shortlog` then show your real identity without rewriting
-# any commit (rewriting history would discard the real, original commit objects).
-#
-# Brian Okoth <YOUR-REAL-EMAIL@example.org> <brian@example.com>
+# Earlier commits were created with a placeholder author email. This maps it to the real identity for
+# `git log`, `git shortlog` and `git blame` without rewriting any commit.
+Brian Okoth <brianokoth503@gmail.com> <brian@example.com>

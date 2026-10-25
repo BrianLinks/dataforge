@@ -8,7 +8,7 @@ dependencies.
 
 ## Quick start
 
-Requires Python 3.10+. Works on Linux, macOS and Windows; the examples below use bash, and the
+Requires Python 3.12 or newer (verified on 3.12 and 3.14). Works on Linux, macOS and Windows; the examples below use bash, and the
 Windows PowerShell equivalents follow.
 
 ```bash

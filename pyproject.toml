@@ -7,7 +7,8 @@ name = "dataforge"
 version = "0.2.0"
 description = "Local-first data quality and observability platform (CSV/JSON/JSONL)."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
+authors = [{ name = "Brian Okoth" }]
 license = { text = "MIT" }
 dependencies = []
 
@@ -25,6 +26,7 @@ dataforge = ["py.typed"]
 
 [tool.ruff]
 line-length = 120
+# Lint and type targets are kept at the conservative settings the strict gate was verified green with.
 target-version = "py310"
 
 [tool.ruff.lint]

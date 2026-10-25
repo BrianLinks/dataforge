@@ -32,7 +32,7 @@ coverage run -m pytest && coverage report --fail-under=85
 complete output of anything that did not pass, plus version consistency, a packaging install test, a CLI smoke
 test and a docs-link check in one go. Skipped tools are listed explicitly; before a release use
 `make check-strict`, which fails if anything could not run. CI runs the same commands on
-Python 3.10-3.12.
+Python 3.12-3.14.
 
 ## Conventions
 
