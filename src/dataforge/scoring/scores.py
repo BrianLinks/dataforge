@@ -8,6 +8,7 @@ from dataforge.checks.base import FAMILIES
 from dataforge.store import Store
 
 RUN_COLUMN = "_run"  # synthetic metric recording whether the run itself succeeded
+SYNTHETIC_COLUMNS = frozenset({RUN_COLUMN, "_rows"})  # never count toward freshness coverage
 
 
 def _day(ts: str) -> str:
@@ -33,7 +34,7 @@ def coverage(store: Store) -> dict[str, Any]:
         for m in store.metrics_for_run(run_id):
             for col in filter(None, m["covers"].split(",")):
                 covered[m["family"]][dataset].add(col)
-            if m["family"] == "pipeline_reliability" and m["column_name"] != RUN_COLUMN:
+            if m["family"] == "pipeline_reliability" and m["column_name"] not in SYNTHETIC_COLUMNS:
                 covered[m["family"]][dataset].add("*")
     by_family: dict[str, float] = {}
     for fam in FAMILIES:
