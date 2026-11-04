@@ -126,6 +126,8 @@ def write_project(directory: str | Path, spec: GenSpec, name: str = "orders") ->
             "completeness": {"max_null_rate": 0.4},
             "validity": {"max_failure_rate": 0.05},
             "rules_max_failure_rate": 0.05,
+            "volume": {"min_rows": 10, "max_change_pct": 50},
+            "aggregates": [{"column": "amount", "stat": "mean", "min": 80, "max": 160}],
         }],
     }
     cfg = d / "dataforge.json"

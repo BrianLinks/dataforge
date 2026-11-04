@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from dataforge.checks import (
+    AggregateCheck,
     CompletenessCheck,
     DistributionCheck,
     FreshnessCheck,
@@ -15,6 +16,7 @@ from dataforge.checks import (
     RuleCheck,
     UniquenessCheck,
     ValidityCheck,
+    VolumeCheck,
     build_context,
     schema_conformance,
 )
@@ -69,6 +71,11 @@ def build_checks(cfg: DatasetConfig, store: Store, now: datetime) -> list[Check]
         keys = load_reference_keys(ref["path"], ref["key"], schema.field(ref["column"]), ref["format"])
         checks.append(ReferenceCheck(cfg.name, ref["column"], f"{ref['path'].name}.{ref['key']}", keys,
                                      ref["max_failure_rate"]))
+    if cfg.volume:
+        checks.append(VolumeCheck(cfg.name, previous_rows=store.last_success_rows(cfg.name),
+                                  baseline_rows=store.last_healthy_volume_rows(cfg.name), **cfg.volume))
+    if cfg.aggregates:
+        checks.append(AggregateCheck(cfg.name, schema, list(cfg.aggregates)))
     if cfg.freshness:
         checks.append(FreshnessCheck(cfg.name, schema, cfg.freshness["column"],
                                      cfg.freshness["max_age_hours"], now,
