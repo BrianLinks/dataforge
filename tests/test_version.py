@@ -48,3 +48,21 @@ class DocsExamplesTests(unittest.TestCase):
             self.assertEqual(res.rows_out, 1)
             self.assertIn("a@x.com", (Path(t) / "out.csv").read_text(encoding="utf-8"))
             self.assertIn("550", (Path(t) / "out.csv").read_text(encoding="utf-8"))
+
+    def test_volume_and_aggregate_example_validates_against_the_documented_schema(self):
+        import json
+        import tempfile
+
+        from dataforge.config import parse_project
+
+        blocks = self.blocks()
+        schema = next(b for b in blocks if "fields" in b)
+        example = next(b for b in blocks if "aggregates" in b)
+        with tempfile.TemporaryDirectory() as t:
+            base = Path(t)
+            (base / "s.json").write_text(json.dumps(schema), encoding="utf-8")
+            (base / "d.csv").write_text("order_id,email,status\n1,a@b.co,new\n", encoding="utf-8")
+            dataset = {"name": "o", "path": "d.csv", "schema": "s.json", **example}
+            ds = parse_project({"datasets": [dataset]}, base).datasets[0]
+            self.assertEqual(ds.volume["max_change_pct"], 40.0)
+            self.assertEqual([a.label for a in ds.aggregates], ["count_order_id", "status_kinds", "id_ceiling"])

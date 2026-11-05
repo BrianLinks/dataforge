@@ -50,9 +50,9 @@ uniqueness), `examples/iot/` (sensor readings: per-device freshness, composite k
 | Uniqueness | duplicate values in `unique` fields and primary keys |
 | Validity | type coercion, ranges, lengths, regex, enums, plus source-vs-schema column agreement |
 | Distributions | PSI and KS drift for numeric columns, PSI for categorical (enum) columns, against a baseline stored from the first run |
-| Pipeline reliability | freshness of a timestamp column against a maximum age (optionally per group, e.g. per device), plus run success |
+| Pipeline reliability | freshness of a timestamp column against a maximum age (optionally per group, e.g. per device), row-count volume (bounds and jumps), plus run success |
 | Referential | values missing from another dataset's key column (counted under validity) |
-| Custom | cross-field rules written in a small safe expression language |
+| Custom | column statistic ranges (`aggregates`) and cross-field rules written in a small safe expression language |
 
 Rule example: `shipped_at >= created_at and amount > 0`. Rules touching a null value are
 skipped rather than failed. See `docs/ARCHITECTURE.md` for the language.
@@ -105,6 +105,17 @@ Events are `issue_opened`, `issue_resolved` and `run_failed`. A file sink append
 per line; a command sink receives the same JSON on stdin. Commands are an argv list run **without
 a shell**, with a 10 s timeout. A failing hook prints a warning and never fails the run. Skipped
 (unchanged-input) runs emit nothing, so a repeated `run` does not re-alert.
+
+## Volume and aggregate checks
+
+```json
+"volume": {"min_rows": 1000, "max_change_pct": 40},
+"aggregates": [{"column": "amount", "stat": "mean", "min": 50, "max": 150}]
+```
+
+A feed that silently halves, or an average that drifts out of range, is flagged. `max_change_pct` accepts a row
+count within the limit of the previous run or the last healthy run, so a recovery does not raise a second alarm. The
+full semantics and the list of statistics are in `docs/CONFIG.md`.
 
 ## Comparing datasets
 

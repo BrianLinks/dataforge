@@ -39,6 +39,10 @@ coverage score).
   single value so any change registers.
 - **Freshness**: newest timestamp vs. `max_age_hours`; naive timestamps are treated as UTC.
 - **Custom**: rules from the schema and from config.
+- **Volume**: a synthetic `_rows` metric under pipeline reliability; absolute bounds plus change measured against the
+  previous run or the last healthy run, so one incident raises one alarm.
+- **Aggregates**: single-pass statistics (`count nulls distinct min max mean sum`) per column, each compared with a
+  configured range; sums use Kahan compensation.
 
 ## Rule language
 
