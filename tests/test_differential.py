@@ -12,11 +12,14 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from dataforge.checks import (
+    AggregateCheck,
+    AggregateSpec,
     CompletenessCheck,
     FreshnessCheck,
     RuleCheck,
     UniquenessCheck,
     ValidityCheck,
+    VolumeCheck,
     build_category_profile,
     build_context,
     category_psi,
@@ -256,6 +259,47 @@ class DifferentialTests(unittest.TestCase):
                 want += (a - e) * math.log(a / e)
             self.assertAlmostEqual(got, want, places=9)
             self.assertGreaterEqual(got, -1e-12)
+
+    def test_volume_counts_every_observed_row(self):
+        for rows in self.datasets(10, 100, 60):
+            (m,) = self.run_checks(rows, VolumeCheck("d", min_rows=5)).values()
+            self.assertEqual(m.value, float(len(rows)))
+            self.assertEqual(m.healthy, len(rows) >= 5)
+
+    def test_aggregates_match_naive_statistics(self):
+        plan = [("amount", ("count", "nulls", "distinct", "min", "max", "mean", "sum")),
+                ("lo", ("count", "nulls", "distinct", "min", "max", "mean", "sum")),
+                ("kind", ("count", "nulls", "distinct")),
+                ("ts", ("count", "nulls", "distinct", "min", "max"))]
+        specs = [AggregateSpec(column, stat) for column, stats in plan for stat in stats]
+        for rows in self.datasets(11, 300, 60):
+            got = self.run_checks(rows, AggregateCheck("d", SCHEMA, specs))
+            for column, stats in plan:
+                present = [v for v in (typed(r, column) for r in rows) if v is not None]
+                if column == "ts":  # the check treats naive timestamps as UTC
+                    present = [v if v.tzinfo else v.replace(tzinfo=timezone.utc) for v in present]
+                for stat in stats:
+                    m = got[f"custom:{stat}_{column}"]
+                    label = f"{stat}({column}) over {len(rows)} rows"
+                    if stat == "count":
+                        self.assertEqual(m.value, len(present), label)
+                    elif stat == "nulls":
+                        self.assertEqual(m.value, len(rows) - len(present), label)
+                    elif stat == "distinct":
+                        self.assertEqual(m.value, len(set(present)), label)
+                    elif not present:
+                        self.assertIsNone(m.value, label)
+                        self.assertIn("no values to aggregate", m.detail)
+                    elif stat in ("min", "max"):
+                        want = (min if stat == "min" else max)(present)
+                        if column == "ts":
+                            self.assertIn(f"{stat}({column}) = {want}", m.detail, label)
+                        else:
+                            self.assertEqual(m.value, float(want), label)
+                    else:
+                        total = math.fsum(float(v) for v in present)
+                        want = total if stat == "sum" else total / len(present)
+                        self.assertAlmostEqual(m.value, want, places=6, msg=label)
 
     def test_counter_sanity_of_violation_samples(self):
         # Samples are capped but never invent rows: every sampled row index exists and is unique per code.

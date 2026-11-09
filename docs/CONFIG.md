@@ -30,6 +30,8 @@ their path, e.g. `config.datasets[0].freshness: expected {column, max_age_hours}
 | `distribution.psi_alert` | `0.2` | PSI above this is drift |
 | `rules` | `{}` | extra `{name: expression}` rules (see below), added to the schema's own rules |
 | `rules_max_failure_rate` | `0.0` | tolerated failing share per rule |
+| `volume` | none | row-count expectations, see [Volume and aggregate checks](#volume-and-aggregate-checks) |
+| `aggregates` | `[]` | column statistic ranges, same section |
 | `references` | `[]` | `{"column", "path", "key", "format"?, "max_failure_rate"?}`: values must exist in the other file's `key` column |
 
 ## Schema file
@@ -51,6 +53,36 @@ Field types: `string integer float boolean date datetime`. Field keys: `name`, `
 `min_length`/`max_length`, `enum`, `description`. Null tokens (case-insensitive, trimmed):
 empty, `null`, `none`, `na`, `n/a`, `nan`. Booleans accept `true/false/yes/no/t/f/y/n/1/0`.
 Dates are ISO 8601 (`2026-10-17`, `2026-10-17T09:00:00Z`); naive datetimes are treated as UTC.
+
+## Volume and aggregate checks
+
+```json
+{
+  "volume": {"min_rows": 1000, "max_rows": 5000000, "max_change_pct": 40},
+  "aggregates": [
+    {"column": "order_id", "stat": "count", "min": 1000},
+    {"column": "status", "stat": "distinct", "max": 6, "name": "status_kinds"},
+    {"column": "order_id", "stat": "max", "max": 99999999, "name": "id_ceiling"}
+  ]
+}
+```
+
+**Volume** adds one metric, `pipeline_reliability:_rows` (a synthetic column, so it never counts toward freshness
+coverage). `min_rows`/`max_rows` guard the level. `max_change_pct` guards jumps: the row count is accepted when it is
+within the limit of **either** the previous successful run **or** the last run whose volume was healthy. The effect is
+one alert when a feed halves, none when it recovers, and none repeated while it stays at the new level, so a sustained
+shift alerts once; use the absolute bounds when the level itself matters. Rows that were quarantined while reading are
+not counted (they are reported separately). With no earlier run there is nothing to compare, and only the absolute
+bounds apply.
+
+**Aggregates** assert that a statistic of one column lies in a range. Each one adds a `custom:<name>` metric and counts
+toward the custom coverage of that column. `stat` is one of `count` (values present), `nulls` (blank, missing or
+unparseable), `distinct`, `min`, `max`, `mean`, `sum`. `mean` and `sum` need an integer or float column; `min` and `max`
+need a numeric, date or datetime column (give date bounds as ISO strings; naive datetimes are treated as UTC). At least
+one of `min`/`max` is required, bounds are inclusive, and an empty column makes `min`, `max`, `mean` and `sum` unhealthy
+("no values to aggregate"). `name` defaults to `<stat>_<column>`; names must be unique and must not clash with a rule
+name or `rule_<n>`. Sums use compensated (Kahan) addition, and `distinct` stops tracking after 100,000 values (the
+detail says so).
 
 ## Rule expressions
 

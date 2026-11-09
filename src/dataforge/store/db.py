@@ -164,6 +164,21 @@ class Store:
     def datasets(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.conn.execute("SELECT * FROM datasets ORDER BY name")]
 
+    def last_success_rows(self, dataset: str) -> int | None:
+        """Row count of the dataset's most recent successful run (``None`` if it has never succeeded)."""
+        row = self.conn.execute(
+            "SELECT rows_total FROM runs WHERE dataset = ? AND status = 'success'"
+            " ORDER BY started_at DESC, run_id DESC LIMIT 1", (dataset,)).fetchone()
+        return int(row[0]) if row else None
+
+    def last_healthy_volume_rows(self, dataset: str) -> int | None:
+        """Row count of the most recent successful run whose volume metric was healthy, if any."""
+        row = self.conn.execute(
+            "SELECT r.rows_total FROM runs r JOIN metrics m ON m.run_id = r.run_id"
+            " WHERE r.dataset = ? AND r.status = 'success' AND m.column_name = '_rows' AND m.healthy = 1"
+            " ORDER BY r.started_at DESC, r.run_id DESC LIMIT 1", (dataset,)).fetchone()
+        return int(row[0]) if row else None
+
     def latest_success_run_ids(self) -> dict[str, str]:
         rows = self.conn.execute(
             "SELECT dataset, run_id FROM runs r WHERE status = 'success' AND started_at ="

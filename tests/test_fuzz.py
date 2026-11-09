@@ -130,7 +130,11 @@ class FuzzTests(unittest.TestCase):
                               "distribution": {"columns": ["a"], "psi_alert": 0.3},
                               "completeness": {"max_null_rate": 0.1}, "validity": {"max_failure_rate": 0.1},
                               "rules": {"r": "a > 0"}, "rules_max_failure_rate": 0.1,
-                              "references": [{"column": "a", "path": "d.csv", "key": "a"}]}]}
+                              "references": [{"column": "a", "path": "d.csv", "key": "a"}],
+                              "volume": {"min_rows": 1, "max_rows": 100, "max_change_pct": 50},
+                              "aggregates": [
+                                  {"column": "a", "stat": "mean", "min": 0, "max": 9},
+                                  {"column": "ts", "stat": "max", "min": "2026-01-01", "name": "latest"}]}]}
         rng = random.Random(8 + SEED_OFFSET)
         for _ in range(1500 * SCALE):
             self.expect_clean(partial(parse_project, mutate_json(rng, base), self.dir), "config")

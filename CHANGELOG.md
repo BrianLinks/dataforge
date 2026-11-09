@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-10-28
+### Added
+- Volume check (`volume`): absolute row-count bounds and change versus the previous or last healthy run.
+- Aggregate checks (`aggregates`): count, nulls, distinct, min, max, mean and sum of a column inside a range.
+- Differential tests for both against naive references, and the new config keys in the config fuzzer.
+- The generated demo project uses both checks, so every smoke run covers them.
+
 ## [0.2.0] - 2026-10-20
 ### Added
 - Differential tests: every check family compared against independent naive references on random data,
